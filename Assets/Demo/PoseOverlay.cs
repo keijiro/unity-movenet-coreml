@@ -1,44 +1,156 @@
 using MoveNet.CoreML;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace MoveNet.Demo {
 
-[RequireComponent(typeof(Camera), typeof(PoseDetector))]
+[RequireComponent(typeof(DemoInput), typeof(PoseDetector), typeof(PanelRenderer))]
 public sealed class PoseOverlay : MonoBehaviour
 {
-    [SerializeField] Shader _shader;
+    const string SourcePreference = "MoveNet.Demo.Source";
+    [SerializeField, HideInInspector] Shader _shader;
     readonly Vector4[] _joints = new Vector4[17];
     Material _material;
+    DemoInput _source;
     PoseDetector _detector;
+    PanelRenderer _panel;
+    DropdownField _dropdown;
+    Label _time, _status;
+    Image _input, _pose;
+    RenderTexture _pending, _presented, _overlay;
+    ulong _submittedVersion;
+    bool _waiting;
+    int _selected;
 
     void OnEnable()
     {
         _material = new Material(_shader);
+        _source = GetComponent<DemoInput>();
         _detector = GetComponent<PoseDetector>();
+        _panel = GetComponent<PanelRenderer>();
+        _source.Initialize();
+        _selected = _source.Choices.IndexOf(PlayerPrefs.GetString(SourcePreference));
+        if (_selected < 0 && _source.Choices.Count > 0) _selected = 0;
+        _source.Select(_selected);
+        _panel.RegisterUIReloadCallback(BindUI);
     }
 
-    void OnRenderImage(RenderTexture source, RenderTexture destination)
+    void BindUI(PanelRenderer panel, VisualElement root, int version)
     {
-        var image = _detector.Input;
-        if (image == null)
+        _dropdown?.UnregisterValueChangedCallback(ChangeSource);
+        if (root == null) return;
+        _dropdown = root.Q<DropdownField>("sourceDropdown");
+        _time = root.Q<Label>("statusLabel");
+        _status = root.Q<Label>("sourceStatus");
+        _input = root.Q<Image>("inputImage");
+        _pose = root.Q<Image>("poseImage");
+        _input.scaleMode = _pose.scaleMode = ScaleMode.ScaleToFit;
+        _dropdown.choices = _source.Choices;
+        _dropdown.SetEnabled(_selected >= 0);
+        if (_selected >= 0) _dropdown.SetValueWithoutNotify(_source.Choices[_selected]);
+        _dropdown.RegisterValueChangedCallback(ChangeSource);
+        RefreshView();
+    }
+
+    void ChangeSource(ChangeEvent<string> change)
+    {
+        _selected = _dropdown.index;
+        _waiting = false;
+        ClearFrames();
+        _source.Select(_selected);
+        PlayerPrefs.SetString(SourcePreference, change.newValue);
+        RefreshView();
+    }
+
+    void LateUpdate()
+    {
+        if (_waiting && _detector.OutputVersion != _submittedVersion)
         {
-            Graphics.Blit(source, destination);
-            return;
+            // Keep the displayed pixels paired with the result from that exact frame.
+            (_pending, _presented) = (_presented, _pending);
+            var points = _detector.Keypoints;
+            for (var i = 0; i < points.Length; i++)
+                _joints[i] = new Vector4(points[i].Position.x, points[i].Position.y,
+                                         points[i].Confidence, 0);
+            _material.SetVectorArray("_Joints", _joints);
+            _material.SetFloat("_Aspect", (float)_presented.width / _presented.height);
+            EnsureTexture(ref _overlay, _presented.width, _presented.height);
+            Graphics.Blit(_presented, _overlay, _material, 0);
+            _waiting = false;
+            RefreshView();
         }
 
-        var points = _detector.Keypoints;
-        for (var i = 0; i < points.Length; i++)
-            _joints[i] = new Vector4(points[i].Position.x, points[i].Position.y,
-                                     points[i].Confidence, 0);
-        var aspect = (float)image.width / image.height;
-        var ratio = ((float)source.width / source.height) / aspect;
-        _material.SetVector("_UVScale", new Vector4(Mathf.Max(1, ratio),
-                                                    Mathf.Max(1, 1 / ratio), aspect, 0));
-        _material.SetVectorArray("_Joints", _joints);
-        Graphics.Blit(image, destination, _material);
+        if (!_waiting && _detector.IsReady)
+        {
+            var frame = _source.TakeFrame();
+            if (frame != null) Submit(frame);
+        }
+        if (_status != null)
+        {
+            var message = _detector.LastError ?? _source.Status ?? "";
+            if (_status.text != message) _status.text = message;
+        }
     }
 
-    void OnDisable() => Destroy(_material);
+    void Submit(Texture frame)
+    {
+        var camera = frame as WebCamTexture;
+        var angle = camera != null ? camera.videoRotationAngle : 0;
+        var portrait = angle % 180 != 0;
+        EnsureTexture(ref _pending, portrait ? frame.height : frame.width,
+                      portrait ? frame.width : frame.height);
+        if (camera != null)
+        {
+            var radians = angle * Mathf.Deg2Rad;
+            _material.SetVector("_Orientation", new Vector4(Mathf.Cos(radians), Mathf.Sin(radians),
+                                camera.videoVerticallyMirrored ? -1 : 1, 0));
+            Graphics.Blit(camera, _pending, _material, 1);
+        }
+        else Graphics.Blit(frame, _pending);
+
+        _submittedVersion = _detector.OutputVersion;
+        _waiting = _detector.Process(_pending);
+    }
+
+    static void EnsureTexture(ref RenderTexture texture, int width, int height)
+    {
+        if (texture != null && texture.width == width && texture.height == height) return;
+        if (texture != null) Destroy(texture);
+        texture = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32)
+            { wrapMode = TextureWrapMode.Clamp };
+        texture.Create();
+    }
+
+    void RefreshView()
+    {
+        if (_input == null) return;
+        _input.image = _presented;
+        _pose.image = _overlay;
+        _pose.MarkDirtyRepaint();
+        _time.text = _presented == null ? "—" : $"{_detector.InferenceTime:F1} ms";
+    }
+
+    void ClearFrames()
+    {
+        Destroy(_pending);
+        Destroy(_presented);
+        Destroy(_overlay);
+        _pending = _presented = _overlay = null;
+    }
+
+    void OnDisable()
+    {
+        _panel.UnregisterUIReloadCallback(BindUI);
+        _dropdown?.UnregisterValueChangedCallback(ChangeSource);
+        _waiting = false;
+        ClearFrames();
+        RefreshView();
+        _input = _pose = null;
+        _dropdown = null;
+        _status = _time = null;
+        _source.Release();
+        Destroy(_material);
+    }
 }
 
 } // namespace MoveNet.Demo

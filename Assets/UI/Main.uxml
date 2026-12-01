@@ -1,0 +1,32 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Main.uss" />
+    <ui:VisualElement name="root" class="screen">
+        <ui:VisualElement class="header">
+            <ui:VisualElement class="source-group">
+                <ui:VisualElement class="source-control">
+                    <ui:DropdownField name="sourceDropdown" class="source-dropdown" />
+                    <ui:Label text="▾" picking-mode="Ignore" class="source-dropdown-icon" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="status-group">
+                <ui:Label text="Inference time" class="inference-label" />
+                <ui:VisualElement class="status-value">
+                    <!-- Reserve the formatted reading's width using the current font. -->
+                    <ui:Label text="0000.0 ms" picking-mode="Ignore" class="status status-size" />
+                    <ui:Label name="statusLabel" class="status status-reading" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Label name="sourceStatus" class="message" />
+        <ui:VisualElement class="viewports">
+            <ui:VisualElement class="viewport-panel viewport-panel-left">
+                <ui:Label text="Model input" class="viewport-title" />
+                <ui:Image name="inputImage" class="viewport-image" />
+            </ui:VisualElement>
+            <ui:VisualElement class="viewport-panel viewport-panel-right">
+                <ui:Label text="Estimated pose" class="viewport-title" />
+                <ui:Image name="poseImage" class="viewport-image" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

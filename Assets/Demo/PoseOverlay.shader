@@ -5,7 +5,8 @@ Shader "Hidden/MoveNet/DemoOverlay"
 HLSLINCLUDE
 #include "UnityCG.cginc"
 sampler2D _MainTex;
-float3 _UVScale;
+float _Aspect;
+float3 _Orientation;
 float4 _Joints[17];
 
 static const int2 Bones[16] =
@@ -18,9 +19,8 @@ static const int2 Bones[16] =
 
 float4 FragPose(v2f_img input) : SV_Target
 {
-    float2 uv = (input.uv - 0.5) * _UVScale.xy + 0.5;
-    if (any(uv < 0) || any(uv > 1)) return float4(0.045, 0.05, 0.055, 1);
-    float2 metric = float2(_UVScale.z, 1);
+    float2 uv = input.uv;
+    float2 metric = float2(_Aspect, 1);
     float edge = 1, joint = 1;
     for (int i = 0; i < 16; i++)
     {
@@ -38,6 +38,15 @@ float4 FragPose(v2f_img input) : SV_Target
     rgb = lerp(1, rgb, smoothstep(0.005, 0.008, joint));
     return float4(rgb, 1);
 }
+
+float4 FragOrient(v2f_img input) : SV_Target
+{
+    float2 uv = input.uv - 0.5;
+    float2x2 rotation = float2x2(_Orientation.x, -_Orientation.y,
+                                 _Orientation.y,  _Orientation.x);
+    uv = mul(rotation, uv) * float2(1, _Orientation.z) + 0.5;
+    return tex2D(_MainTex, uv);
+}
 ENDHLSL
 
     SubShader
@@ -50,6 +59,15 @@ ENDHLSL
             #pragma target 3.5
             #pragma vertex vert_img
             #pragma fragment FragPose
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "OrientCamera"
+            HLSLPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment FragOrient
             ENDHLSL
         }
     }

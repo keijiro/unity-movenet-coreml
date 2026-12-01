@@ -2,7 +2,6 @@ using System.Collections;
 using MoveNet.CoreML;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace MoveNet.Tests {
@@ -12,11 +11,8 @@ public sealed class PoseDetectorTests
     [UnityTest]
     public IEnumerator DetectsFaceInTextureAndWideRenderTexture()
     {
-        yield return SceneManager.LoadSceneAsync("Assets/Main.unity", LoadSceneMode.Additive);
-        var scene = SceneManager.GetSceneByPath("Assets/Main.unity");
-        var detector = scene.GetRootGameObjects()[0].GetComponent<PoseDetector>();
-        var image = detector.Input;
-        detector.Input = null;
+        var detector = new GameObject("Pose detector test").AddComponent<PoseDetector>();
+        var image = Resources.Load<Texture2D>("Astronaut");
         var wide = new RenderTexture(640, 384, 0);
         try
         {
@@ -48,7 +44,7 @@ public sealed class PoseDetectorTests
         finally
         {
             Object.Destroy(wide);
-            SceneManager.UnloadSceneAsync(scene);
+            Object.Destroy(detector.gameObject);
         }
     }
 }
