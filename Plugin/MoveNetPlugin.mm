@@ -12,7 +12,22 @@ namespace
 constexpr int JointCount = 17;
 enum State { Loading, Idle, InFlight, Complete, Failed };
 enum Model { Lightning, Thunder };
+enum ComputeUnits { All = 0, CpuOnly = 1, CpuAndGpu = 2, CpuAndNeuralEngine = 3 };
 IUnityGraphicsMetalV2 *metal;
+
+MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
+{
+    MLModelConfiguration *config = [MLModelConfiguration new];
+    switch (computeUnits)
+    {
+        case All: config.computeUnits = MLComputeUnitsAll; break;
+        case CpuOnly: config.computeUnits = MLComputeUnitsCPUOnly; break;
+        case CpuAndGpu: config.computeUnits = MLComputeUnitsCPUAndGPU; break;
+        case CpuAndNeuralEngine: config.computeUnits = MLComputeUnitsCPUAndNeuralEngine; break;
+        default: return nil;
+    }
+    return config;
+}
 }
 
 // The managed owner, queued render event and GPU completion each hold their own
@@ -26,7 +41,7 @@ IUnityGraphicsMetalV2 *metal;
     float points[JointCount * 3];
     double milliseconds;
 }
-- (void)loadWithDevice:(id<MTLDevice>)device resource:(NSString *)resource;
+- (void)loadWithDevice:(id<MTLDevice>)device resource:(NSString *)resource computeUnits:(int)computeUnits;
 - (void)encodeCopy;
 @end
 
@@ -63,20 +78,20 @@ IUnityGraphicsMetalV2 *metal;
     state = Failed;
 }
 
-- (void)loadWithDevice:(id<MTLDevice>)device resource:(NSString *)resource
+- (void)loadWithDevice:(id<MTLDevice>)device resource:(NSString *)resource computeUnits:(int)computeUnits
 {
     dispatch_async(_queue, ^{
         @autoreleasepool
         {
             if (!device) return [self fail:@"The Unity Metal device is unavailable."];
             if (!resource) return [self fail:@"Unsupported MoveNet model."];
+            MLModelConfiguration *config = ConfigurationForComputeUnits(computeUnits);
+            if (!config) return [self fail:@"Unsupported MoveNet compute units."];
             NSURL *url = [[NSBundle bundleForClass:MNInference.class]
                 URLForResource:resource withExtension:@"mlmodelc"];
             if (!url) return [self fail:[NSString stringWithFormat:@"The compiled %@ model is unavailable.", resource]];
 
             NSError *error = nil;
-            MLModelConfiguration *config = [MLModelConfiguration new];
-            config.computeUnits = MLComputeUnitsAll;
             self->_model = [MLModel modelWithContentsOfURL:url configuration:config error:&error];
             if (!self->_model) return [self fail:error.localizedDescription];
 
@@ -157,7 +172,7 @@ MN_EXPORT void UnityPluginLoad(IUnityInterfaces *interfaces)
     metal = interfaces->Get<IUnityGraphicsMetalV2>();
 }
 
-MN_EXPORT void *MNCreateForModel(void *texture, int model)
+MN_EXPORT void *MNCreateWithOptions(void *texture, int model, int computeUnits)
 {
     NSString *resource = nil;
     switch (model)
@@ -167,7 +182,7 @@ MN_EXPORT void *MNCreateForModel(void *texture, int model)
     }
     MNInference *session = [MNInference new];
     session->staging = (__bridge id<MTLTexture>)texture;
-    [session loadWithDevice:metal ? metal->MetalDevice() : nil resource:resource];
+    [session loadWithDevice:metal ? metal->MetalDevice() : nil resource:resource computeUnits:computeUnits];
     return (__bridge_retained void *)session;
 }
 

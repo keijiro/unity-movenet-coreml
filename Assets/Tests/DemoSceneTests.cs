@@ -15,7 +15,7 @@ namespace MoveNet.Tests {
 public sealed class DemoSceneTests
 {
     [UnityTest]
-    public IEnumerator DisplaysPoseFromBundledVideoWithBothModels()
+    public IEnumerator DisplaysPoseFromBundledVideoAfterChangingModelAndComputeUnits()
     {
         const string key = "MoveNet.Demo.Source";
         const string videoChoice = "Video · " + PoseDetectorTests.TestVideo;
@@ -40,19 +40,34 @@ public sealed class DemoSceneTests
             Assert.That(root, Is.Not.Null);
             var menu = root.Q<DropdownField>("sourceDropdown");
             var modelMenu = root.Q<DropdownField>("modelDropdown");
+            var computeMenu = root.Q<EnumField>("computeDropdown");
             var input = root.Q<Image>("inputImage");
             var pose = root.Q<Image>("poseImage");
             var status = root.Q<Label>("statusLabel");
 
             Assert.That(menu.value, Is.EqualTo(videoChoice));
             Assert.That(modelMenu.value, Is.EqualTo(nameof(MoveNetModel.Lightning)));
-            foreach (var model in new[] { MoveNetModel.Lightning, MoveNetModel.Thunder, MoveNetModel.Lightning })
+            Assert.That(computeMenu.value, Is.EqualTo(MoveNetComputeUnits.All));
+            var settings = new[]
+            {
+                (MoveNetModel.Lightning, MoveNetComputeUnits.All),
+                (MoveNetModel.Thunder, MoveNetComputeUnits.All),
+                (MoveNetModel.Thunder, MoveNetComputeUnits.CpuAndNeuralEngine),
+                (MoveNetModel.Thunder, MoveNetComputeUnits.CpuOnly),
+                (MoveNetModel.Lightning, MoveNetComputeUnits.CpuOnly),
+                (MoveNetModel.Lightning, MoveNetComputeUnits.CpuAndGpu),
+                (MoveNetModel.Lightning, MoveNetComputeUnits.CpuAndNeuralEngine)
+            };
+            foreach (var (model, computeUnits) in settings)
             {
                 var version = detector.OutputVersion;
                 modelMenu.value = model.ToString();
+                computeMenu.value = computeUnits;
                 Assert.That(detector.Model, Is.EqualTo(model));
+                Assert.That(detector.ComputeUnits, Is.EqualTo(computeUnits));
                 var deadline = Time.realtimeSinceStartup + 30;
-                while ((pose.image == null || detector.OutputVersion < version + 2) &&
+                while ((pose.image == null || detector.OutputVersion < version + 2 ||
+                        detector.Keypoints[(int)BodyJoint.Nose].Confidence <= 0.3f) &&
                        detector.LastError == null && Time.realtimeSinceStartup < deadline)
                     yield return null;
                 Assert.That(detector.LastError, Is.Null);
@@ -62,7 +77,8 @@ public sealed class DemoSceneTests
                 Assert.That(pose.image.width, Is.EqualTo(input.image.width));
                 Assert.That(status.text, Does.EndWith(" ms"));
                 Assert.That(player.isPrepared, Is.True);
-                Assert.That(detector.Keypoints[(int)BodyJoint.Nose].Confidence, Is.GreaterThan(0.3f));
+                Assert.That(detector.Keypoints[(int)BodyJoint.Nose].Confidence,
+                            Is.GreaterThan(0.3f), $"{model}, {computeUnits}");
             }
         }
         finally

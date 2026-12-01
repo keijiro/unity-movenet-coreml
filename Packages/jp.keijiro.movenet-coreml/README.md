@@ -2,7 +2,11 @@
 
 Add `MoveNet.CoreML.PoseDetector` to a GameObject. Assign a regular 2D texture or RenderTexture to `Input` for continuous inference. The model loads asynchronously. The component accepts one frame at a time and publishes its result on the Unity main thread.
 
-Select the model in the **Model** field in the Inspector or set `detector.Model = MoveNet.CoreML.MoveNetModel.Thunder` on the main thread. The default is `Lightning`. You can change `Model` while the component is enabled. `IsReady` becomes true after the selected model loads, and the most recent result stays available until the new model publishes a pose.
+Select the model in the **Model** field in the Inspector or set `detector.Model = MoveNet.CoreML.MoveNetModel.Thunder` on the main thread. The default is `Lightning`.
+
+Select **Compute Units** in the Inspector or set `detector.ComputeUnits = MoveNet.CoreML.MoveNetComputeUnits.CpuAndNeuralEngine` on the main thread. The default is **All (Automatic)**. The other options are **CPU Only**, **CPU + GPU**, and **CPU + Neural Engine**. The last option permits Core ML to use the ANE on supported hardware and to run other operations on the CPU.
+
+You can change either setting while the component is enabled. `IsReady` becomes true after the new configuration loads, and the most recent result stays available until it publishes a pose.
 
 For explicit frame selection, leave `Input` empty and call `Process(texture)` on the main thread. A return value of `true` means the GPU preprocessing was queued. `false` means the detector is unavailable, busy, or the source is invalid. `IsReady` reports whether a new frame can be submitted. Check `LastError` for platform, model or inference failures.
 

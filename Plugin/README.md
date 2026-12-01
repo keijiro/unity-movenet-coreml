@@ -29,4 +29,4 @@ uv pip install --python "$work/venv/bin/python" tensorflow==2.15.1 coremltools==
 Plugin/build.sh "$work/MoveNet.mlpackage" "$work/MoveNetThunder.mlpackage"
 ```
 
-The conversion keeps float32 precision for the network and decoder. Core ML selects compute units at runtime. Reopen the Unity Editor after replacing a native plugin that has already been loaded.
+The conversion uses float16 for the feature extractor and prediction heads so Core ML can run them on the Neural Engine. The pose decoder and the keypoint output use float32. Core ML assigns operations at runtime according to the selected compute units. Reopen the Unity Editor after replacing a native plugin that has already been loaded.

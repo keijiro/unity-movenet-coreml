@@ -12,6 +12,10 @@
                 <ui:DropdownField name="modelDropdown" class="select-dropdown" />
                 <ui:Label text="▾" picking-mode="Ignore" class="select-icon" />
             </ui:VisualElement>
+            <ui:VisualElement class="select-control compute-control">
+                <ui:EnumField name="computeDropdown" tooltip="Core ML compute units" class="select-dropdown" />
+                <ui:Label text="▾" picking-mode="Ignore" class="select-icon" />
+            </ui:VisualElement>
             <ui:VisualElement class="status-group">
                 <ui:Label text="Inference time" class="inference-label" />
                 <ui:VisualElement class="status-value">

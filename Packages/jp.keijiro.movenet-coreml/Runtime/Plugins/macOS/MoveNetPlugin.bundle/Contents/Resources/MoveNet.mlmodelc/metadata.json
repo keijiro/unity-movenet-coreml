@@ -14,7 +14,7 @@
         "type" : "MultiArray"
       }
     ],
-    "storagePrecision" : "Float32",
+    "storagePrecision" : "Mixed (Float16, Float32)",
     "modelParameters" : [
 
     ],
@@ -35,7 +35,7 @@
       "Ios16.upsampleBilinear" : 3,
       "Ios16.sub" : 5,
       "Ios16.pow" : 2,
-      "Ios16.cast" : 4,
+      "Ios16.cast" : 9,
       "Ios16.conv" : 74,
       "Ios16.relu" : 7,
       "Ios16.sqrt" : 1,
@@ -45,7 +45,7 @@
       "Ios16.reshape" : 8,
       "Ios16.mul" : 5
     },
-    "computePrecision" : "Mixed (Float32, Int32)",
+    "computePrecision" : "Mixed (Float16, Float32, Int32)",
     "stateSchema" : [
 
     ],

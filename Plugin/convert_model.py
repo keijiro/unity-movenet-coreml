@@ -3,8 +3,20 @@ import argparse
 from pathlib import Path
 
 import coremltools as ct
+import numpy as np
 import tensorflow as tf
 from tensorflow.python.framework.convert_to_constants import convert_variables_to_constants_v2
+
+
+NETWORK_OP_PREFIXES = tuple("movenet/StatefulPartitionedCall/" + scope for scope in (
+    "center_net_mobile_net_v2fpn_feature_extractor/",
+    "center_0/", "kpt_heatmap_0/", "kpt_regress_0/", "kpt_offset_0/",
+))
+
+
+def use_float16(op):
+    # Keep the pose decoder in float32 so that peak selection retains its precision.
+    return op.op_type == "conv" or op.name.startswith(NETWORK_OP_PREFIXES)
 
 
 def convert(saved_model, output, variant):
@@ -30,8 +42,10 @@ def convert(saved_model, output, variant):
     model = ct.convert(
         [predict.get_concrete_function()], source="tensorflow",
         inputs=[ct.ImageType(name="image", shape=shape, channel_first=False)],
+        outputs=[ct.TensorType(dtype=np.float32)],
         minimum_deployment_target=ct.target.macOS13,
-        compute_precision=ct.precision.FLOAT32, skip_model_load=True,
+        compute_precision=ct.transform.FP16ComputePrecision(op_selector=use_float16),
+        skip_model_load=True,
     )
     spec = model.get_spec()
     ct.utils.rename_feature(spec, spec.description.output[0].name, "keypoints")

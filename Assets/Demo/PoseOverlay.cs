@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MoveNet.CoreML;
 using UnityEngine;
@@ -17,20 +18,21 @@ public sealed class PoseOverlay : MonoBehaviour
     PoseDetector _detector;
     PanelRenderer _panel;
     DropdownField _sourceMenu, _modelMenu;
+    EnumField _computeMenu;
     Label _time, _status;
     Image _input, _pose;
     RenderTexture _pending, _presented, _overlay;
     ulong _submittedVersion;
     bool _waiting;
     int _selected;
-    MoveNetModel _shownModel;
+    (MoveNetModel model, MoveNetComputeUnits computeUnits) _shownSettings;
 
     void OnEnable()
     {
         _material = new Material(_shader);
         _source = GetComponent<DemoInput>();
         _detector = GetComponent<PoseDetector>();
-        _shownModel = _detector.Model;
+        _shownSettings = (_detector.Model, _detector.ComputeUnits);
         _panel = GetComponent<PanelRenderer>();
         _source.Initialize();
         _selected = _source.Choices.IndexOf(PlayerPrefs.GetString(SourcePreference));
@@ -43,9 +45,11 @@ public sealed class PoseOverlay : MonoBehaviour
     {
         _sourceMenu?.UnregisterValueChangedCallback(ChangeSource);
         _modelMenu?.UnregisterValueChangedCallback(ChangeModel);
+        _computeMenu?.UnregisterValueChangedCallback(ChangeComputeUnits);
         if (root == null) return;
         _sourceMenu = root.Q<DropdownField>("sourceDropdown");
         _modelMenu = root.Q<DropdownField>("modelDropdown");
+        _computeMenu = root.Q<EnumField>("computeDropdown");
         _time = root.Q<Label>("statusLabel");
         _status = root.Q<Label>("sourceStatus");
         _input = root.Q<Image>("inputImage");
@@ -56,8 +60,10 @@ public sealed class PoseOverlay : MonoBehaviour
         if (_selected >= 0) _sourceMenu.SetValueWithoutNotify(_source.Choices[_selected]);
         _sourceMenu.RegisterValueChangedCallback(ChangeSource);
         _modelMenu.choices = _modelChoices;
-        _modelMenu.SetValueWithoutNotify(_shownModel.ToString());
+        _modelMenu.SetValueWithoutNotify(_shownSettings.model.ToString());
         _modelMenu.RegisterValueChangedCallback(ChangeModel);
+        _computeMenu.Init(_shownSettings.computeUnits);
+        _computeMenu.RegisterValueChangedCallback(ChangeComputeUnits);
         RefreshView();
     }
 
@@ -73,12 +79,17 @@ public sealed class PoseOverlay : MonoBehaviour
 
     void ChangeModel(ChangeEvent<string> change) => _detector.Model = (MoveNetModel)_modelMenu.index;
 
+    void ChangeComputeUnits(ChangeEvent<Enum> change)
+        => _detector.ComputeUnits = (MoveNetComputeUnits)change.newValue;
+
     void LateUpdate()
     {
-        if (_shownModel != _detector.Model)
+        var settings = (_detector.Model, _detector.ComputeUnits);
+        if (_shownSettings != settings)
         {
-            _shownModel = _detector.Model;
-            _modelMenu?.SetValueWithoutNotify(_shownModel.ToString());
+            _shownSettings = settings;
+            _modelMenu?.SetValueWithoutNotify(_shownSettings.model.ToString());
+            _computeMenu?.SetValueWithoutNotify(_shownSettings.computeUnits);
             _waiting = false;
             ClearFrames();
             _source.RefreshPhoto(_selected);
@@ -164,11 +175,13 @@ public sealed class PoseOverlay : MonoBehaviour
         _panel.UnregisterUIReloadCallback(BindUI);
         _sourceMenu?.UnregisterValueChangedCallback(ChangeSource);
         _modelMenu?.UnregisterValueChangedCallback(ChangeModel);
+        _computeMenu?.UnregisterValueChangedCallback(ChangeComputeUnits);
         _waiting = false;
         ClearFrames();
         RefreshView();
         _input = _pose = null;
         _sourceMenu = _modelMenu = null;
+        _computeMenu = null;
         _status = _time = null;
         _source.Release();
         Destroy(_material);

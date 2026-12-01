@@ -6,7 +6,7 @@
 	<dict>
 		<key>Resources/MoveNet.mlmodelc/analytics/coremldata.bin</key>
 		<data>
-		Q8PzIn+pi5J8vjthxe4BJKkzZ7c=
+		mdVmvUfEGrAP9LIFug+t83YTndM=
 		</data>
 		<key>Resources/MoveNet.mlmodelc/coremldata.bin</key>
 		<data>
@@ -14,19 +14,19 @@
 		</data>
 		<key>Resources/MoveNet.mlmodelc/metadata.json</key>
 		<data>
-		WSuTQ01BQ1CUTuaOQU0H5Srrl0c=
+		y2oMMLRuZVAjIZrV8nkt7zo7kfk=
 		</data>
 		<key>Resources/MoveNet.mlmodelc/model.mil</key>
 		<data>
-		i8NciYO+6lH0gqAbJahkfI6qAw8=
+		L0ZRuqZFqBVktchBLS4oiD1/R/Y=
 		</data>
 		<key>Resources/MoveNet.mlmodelc/weights/weight.bin</key>
 		<data>
-		E98UlicmsQcaL45eEaMdvxK2X28=
+		TEcaIf1+wLQJX+ZUigPHG/YFVrw=
 		</data>
 		<key>Resources/MoveNetThunder.mlmodelc/analytics/coremldata.bin</key>
 		<data>
-		FkatX22ArO0BRhvFBtWs1e9vR5g=
+		q+hpf8GS4Q9W7Oz8T068OLRjfYU=
 		</data>
 		<key>Resources/MoveNetThunder.mlmodelc/coremldata.bin</key>
 		<data>
@@ -34,15 +34,15 @@
 		</data>
 		<key>Resources/MoveNetThunder.mlmodelc/metadata.json</key>
 		<data>
-		zhMzy08KxNU5Bu5sfsmgCDet/f0=
+		pSGpr8ZwTkwgLVnbCkhif4Aayhk=
 		</data>
 		<key>Resources/MoveNetThunder.mlmodelc/model.mil</key>
 		<data>
-		Ld5lx4V8VMdlLu0NMtiCaJrzCD8=
+		UGLb/JVF4wKPVlWPDeff+oIB98Y=
 		</data>
 		<key>Resources/MoveNetThunder.mlmodelc/weights/weight.bin</key>
 		<data>
-		OcTgQ9Ms6YQSLaW9nQ5zWppd8g8=
+		Lcl7GXYl33B9jzMTChPG+gSYkbk=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -51,7 +51,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			PM6dH8f8UMigTnw4UshpcC4lfN5WNoMudIje6P6m5b8=
+			KWx7FEQlWhm3Lkz8dfeH+TXJ1qpXxK8nyt7NtpT0J6E=
 			</data>
 		</dict>
 		<key>Resources/MoveNet.mlmodelc/coremldata.bin</key>
@@ -65,28 +65,28 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			g3KGW61yd656mmBd5EreUodEZu90Kbsy+MerRE4M8Pk=
+			P+jQOlOap/RM98QCU/c3iMF9eX/+pvICGxci+if2BCo=
 			</data>
 		</dict>
 		<key>Resources/MoveNet.mlmodelc/model.mil</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			kLF9XvCHm9zO4wwFzMDl8m2yBkLN76BOYHBs2kURsSs=
+			abJsFyPNbsf9u7jMeky4+qTXP9bnHZOkKOR/omi32Co=
 			</data>
 		</dict>
 		<key>Resources/MoveNet.mlmodelc/weights/weight.bin</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			WYp2hJ3x8kbMpc2Fl4ppKuN7+E1c8HmpxPt4LQ3k2NM=
+			7UV0vEQJflj0Yf2rH2Cm6cqVL0MolLg5ttbk3RXxOCM=
 			</data>
 		</dict>
 		<key>Resources/MoveNetThunder.mlmodelc/analytics/coremldata.bin</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			/7k1QJBoE/J0GVVFm4WXYk+2n6LLR5Va6rr1Xynj94c=
+			VU7ATlDsbQF7RhPgUKZ7mW321tFbR5loOdFOZpJVbD4=
 			</data>
 		</dict>
 		<key>Resources/MoveNetThunder.mlmodelc/coremldata.bin</key>
@@ -100,21 +100,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			CbNZ1OhqrsURjAT8fvJm1PAHFTkd3hgqUVI2DTCH8gg=
+			PX1EQva8LNvl+8IMgj/KKEWGpffM0S6bBey5OugOW+Q=
 			</data>
 		</dict>
 		<key>Resources/MoveNetThunder.mlmodelc/model.mil</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			jKNF5MSrZCzBly//zEHve047QcJCu9pImveN6NCEpyo=
+			b+7HmtsgtaGFNPye1r8ku1EcsyzzpG2zZWyJ3aag6oQ=
 			</data>
 		</dict>
 		<key>Resources/MoveNetThunder.mlmodelc/weights/weight.bin</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			tRMhmdd1YAJG1Dw1K8B6lrtw5Ziwv4Kesm6jcIcrAnA=
+			7kqiQLhql4Gl6AykOYAajk4a2x7X7PoH5EFF6x/Tfc8=
 			</data>
 		</dict>
 	</dict>
