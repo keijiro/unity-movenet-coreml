@@ -1,0 +1,85 @@
+[
+  {
+    "metadataOutputVersion" : "3.0",
+    "shortDescription" : "MoveNet SinglePose Thunder v4. Keypoints are (y, x, confidence).",
+    "outputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float32",
+        "formattedType" : "MultiArray (Float32 1 × 1 × 17 × 3)",
+        "shortDescription" : "",
+        "shape" : "[1, 1, 17, 3]",
+        "name" : "keypoints",
+        "type" : "MultiArray"
+      }
+    ],
+    "storagePrecision" : "Float32",
+    "modelParameters" : [
+
+    ],
+    "author" : "Google",
+    "specificationVersion" : 7,
+    "license" : "Apache-2.0",
+    "mlProgramOperationTypeHistogram" : {
+      "Ios16.floorDiv" : 2,
+      "Transpose" : 4,
+      "Squeeze" : 4,
+      "Split" : 2,
+      "Ios16.add" : 19,
+      "Ios16.realDiv" : 1,
+      "Concat" : 2,
+      "Ios16.sigmoid" : 2,
+      "Ios16.reduceArgmax" : 2,
+      "ExpandDims" : 6,
+      "Ios16.upsampleBilinear" : 3,
+      "Ios16.sub" : 5,
+      "Ios16.pow" : 2,
+      "Ios16.cast" : 4,
+      "Ios16.conv" : 74,
+      "Ios16.relu" : 7,
+      "Ios16.sqrt" : 1,
+      "Stack" : 3,
+      "Ios16.gatherNd" : 4,
+      "Ios16.relu6" : 35,
+      "Ios16.reshape" : 8,
+      "Ios16.mul" : 5
+    },
+    "computePrecision" : "Mixed (Float32, Int32)",
+    "stateSchema" : [
+
+    ],
+    "isUpdatable" : "0",
+    "availability" : {
+      "macOS" : "13.0",
+      "tvOS" : "16.0",
+      "visionOS" : "1.0",
+      "watchOS" : "9.0",
+      "iOS" : "16.0",
+      "macCatalyst" : "16.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "inputSchema" : [
+      {
+        "height" : "256",
+        "colorspace" : "RGB",
+        "isOptional" : "0",
+        "width" : "256",
+        "isColor" : "1",
+        "formattedType" : "Image (Color 256 × 256)",
+        "hasSizeFlexibility" : "0",
+        "type" : "Image",
+        "shortDescription" : "",
+        "name" : "image"
+      }
+    ],
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.version" : "8.3.0",
+      "com.github.apple.coremltools.source" : "tensorflow==2.15.1"
+    },
+    "generatedClassName" : "MoveNetThunder",
+    "method" : "predict"
+  }
+]

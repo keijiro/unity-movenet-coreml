@@ -8,7 +8,7 @@ internal static class NativePlugin
     const string Library = "MoveNetPlugin";
     internal enum State { Loading, Idle, InFlight, Complete, Failed }
 
-    [DllImport(Library)] internal static extern IntPtr MNCreate(IntPtr texture);
+    [DllImport(Library)] internal static extern IntPtr MNCreateForModel(IntPtr texture, MoveNetModel model);
     [DllImport(Library)] internal static extern void MNRelease(IntPtr session);
     [DllImport(Library)] internal static extern IntPtr MNGetRenderEvent();
     [DllImport(Library)] internal static extern IntPtr MNBegin(IntPtr session);

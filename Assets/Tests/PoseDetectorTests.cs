@@ -13,13 +13,17 @@ public sealed class PoseDetectorTests
     internal const string TestVideo = "8929214-hd_1920_1080_30fps.mp4";
 
     [UnityTest]
-    public IEnumerator DetectsPoseInVideoFrameAndWideRenderTexture()
+    public IEnumerator DetectsPoseInVideoFrameAndWideRenderTexture([Values] MoveNetModel model)
     {
-        var detector = new GameObject("Pose detector test").AddComponent<PoseDetector>();
-        var player = detector.gameObject.AddComponent<VideoPlayer>();
+        var host = new GameObject("Pose detector test");
+        host.SetActive(false);
+        var detector = host.AddComponent<PoseDetector>();
+        detector.Model = model;
+        var player = host.AddComponent<VideoPlayer>();
         var wide = new RenderTexture(640, 384, 0);
         try
         {
+            host.SetActive(true);
             player.renderMode = VideoRenderMode.APIOnly;
             player.audioOutputMode = VideoAudioOutputMode.None;
             player.url = new System.Uri(Path.Combine(Application.streamingAssetsPath, TestVideo)).AbsoluteUri;
@@ -58,7 +62,7 @@ public sealed class PoseDetectorTests
         finally
         {
             Object.Destroy(wide);
-            Object.Destroy(detector.gameObject);
+            Object.Destroy(host);
         }
     }
 }

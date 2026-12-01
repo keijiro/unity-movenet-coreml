@@ -84,6 +84,11 @@ public sealed class DemoInput : MonoBehaviour
         }
     }
 
+    internal void RefreshPhoto(int index)
+    {
+        if (index >= 0 && _sources[index].kind == Kind.Photo) _still = _photo;
+    }
+
     IEnumerator StartCamera(string device)
     {
         if (!Application.HasUserAuthorization(UserAuthorization.WebCam))

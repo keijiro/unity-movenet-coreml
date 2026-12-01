@@ -9,9 +9,9 @@
 
 namespace
 {
-constexpr int InputSize = 192;
 constexpr int JointCount = 17;
 enum State { Loading, Idle, InFlight, Complete, Failed };
+enum Model { Lightning, Thunder };
 IUnityGraphicsMetalV2 *metal;
 }
 
@@ -26,7 +26,7 @@ IUnityGraphicsMetalV2 *metal;
     float points[JointCount * 3];
     double milliseconds;
 }
-- (void)loadWithDevice:(id<MTLDevice>)device;
+- (void)loadWithDevice:(id<MTLDevice>)device resource:(NSString *)resource;
 - (void)encodeCopy;
 @end
 
@@ -63,15 +63,16 @@ IUnityGraphicsMetalV2 *metal;
     state = Failed;
 }
 
-- (void)loadWithDevice:(id<MTLDevice>)device
+- (void)loadWithDevice:(id<MTLDevice>)device resource:(NSString *)resource
 {
     dispatch_async(_queue, ^{
         @autoreleasepool
         {
+            if (!device) return [self fail:@"The Unity Metal device is unavailable."];
+            if (!resource) return [self fail:@"Unsupported MoveNet model."];
             NSURL *url = [[NSBundle bundleForClass:MNInference.class]
-                URLForResource:@"MoveNet" withExtension:@"mlmodelc"];
-            if (!url || !device)
-                return [self fail:@"The compiled MoveNet model or Unity Metal device is unavailable."];
+                URLForResource:resource withExtension:@"mlmodelc"];
+            if (!url) return [self fail:[NSString stringWithFormat:@"The compiled %@ model is unavailable.", resource]];
 
             NSError *error = nil;
             MLModelConfiguration *config = [MLModelConfiguration new];
@@ -79,15 +80,22 @@ IUnityGraphicsMetalV2 *metal;
             self->_model = [MLModel modelWithContentsOfURL:url configuration:config error:&error];
             if (!self->_model) return [self fail:error.localizedDescription];
 
+            MLImageConstraint *imageConstraint = self->_model.modelDescription
+                .inputDescriptionsByName[@"image"].imageConstraint;
+            auto width = self->staging.width;
+            auto height = self->staging.height;
+            if (!imageConstraint || imageConstraint.pixelsWide != width || imageConstraint.pixelsHigh != height)
+                return [self fail:@"The MoveNet input texture size does not match the model."];
+
             NSDictionary *attributes = @{
                 (id)kCVPixelBufferIOSurfacePropertiesKey: @{},
                 (id)kCVPixelBufferMetalCompatibilityKey: @YES
             };
-            if (CVPixelBufferCreate(nil, InputSize, InputSize, kCVPixelFormatType_32BGRA,
+            if (CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA,
                 (__bridge CFDictionaryRef)attributes, &self->_pixels) != kCVReturnSuccess ||
                 CVMetalTextureCacheCreate(nil, nil, device, nil, &self->_cache) != kCVReturnSuccess ||
                 CVMetalTextureCacheCreateTextureFromImage(nil, self->_cache, self->_pixels,
-                    nil, MTLPixelFormatBGRA8Unorm, InputSize, InputSize, 0, &self->_view) != kCVReturnSuccess)
+                    nil, MTLPixelFormatBGRA8Unorm, width, height, 0, &self->_view) != kCVReturnSuccess)
                 return [self fail:@"Could not create the Metal-backed Core ML input surface."];
 
             MLFeatureValue *image = [MLFeatureValue featureValueWithPixelBuffer:self->_pixels];
@@ -130,7 +138,7 @@ IUnityGraphicsMetalV2 *metal;
     id<MTLBlitCommandEncoder> encoder = [buffer blitCommandEncoder];
     if (!encoder) return [self fail:@"Could not encode the MoveNet input copy."];
     [encoder copyFromTexture:staging sourceSlice:0 sourceLevel:0
-                sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(InputSize, InputSize, 1)
+                sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(staging.width, staging.height, 1)
                    toTexture:CVMetalTextureGetTexture(_view) destinationSlice:0
             destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
     [encoder endEncoding];
@@ -149,11 +157,17 @@ MN_EXPORT void UnityPluginLoad(IUnityInterfaces *interfaces)
     metal = interfaces->Get<IUnityGraphicsMetalV2>();
 }
 
-MN_EXPORT void *MNCreate(void *texture)
+MN_EXPORT void *MNCreateForModel(void *texture, int model)
 {
+    NSString *resource = nil;
+    switch (model)
+    {
+        case Lightning: resource = @"MoveNet"; break;
+        case Thunder: resource = @"MoveNetThunder"; break;
+    }
     MNInference *session = [MNInference new];
     session->staging = (__bridge id<MTLTexture>)texture;
-    [session loadWithDevice:metal ? metal->MetalDevice() : nil];
+    [session loadWithDevice:metal ? metal->MetalDevice() : nil resource:resource];
     return (__bridge_retained void *)session;
 }
 

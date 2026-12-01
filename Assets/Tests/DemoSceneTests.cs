@@ -15,7 +15,7 @@ namespace MoveNet.Tests {
 public sealed class DemoSceneTests
 {
     [UnityTest]
-    public IEnumerator DisplaysPoseFromBundledVideo()
+    public IEnumerator DisplaysPoseFromBundledVideoWithBothModels()
     {
         const string key = "MoveNet.Demo.Source";
         const string videoChoice = "Video · " + PoseDetectorTests.TestVideo;
@@ -39,24 +39,31 @@ public sealed class DemoSceneTests
             panel.UnregisterUIReloadCallback(OnReload);
             Assert.That(root, Is.Not.Null);
             var menu = root.Q<DropdownField>("sourceDropdown");
+            var modelMenu = root.Q<DropdownField>("modelDropdown");
             var input = root.Q<Image>("inputImage");
             var pose = root.Q<Image>("poseImage");
             var status = root.Q<Label>("statusLabel");
 
             Assert.That(menu.value, Is.EqualTo(videoChoice));
-            var version = detector.OutputVersion;
-            var deadline = Time.realtimeSinceStartup + 30;
-            while ((pose.image == null || detector.OutputVersion < version + 2) &&
-                   detector.LastError == null && Time.realtimeSinceStartup < deadline)
-                yield return null;
-            Assert.That(detector.LastError, Is.Null);
-            Assert.That(detector.OutputVersion, Is.GreaterThanOrEqualTo(version + 2));
-            Assert.That(pose.image, Is.Not.Null, root.Q<Label>("sourceStatus").text);
-            Assert.That(input.image.width, Is.EqualTo(1920));
-            Assert.That(pose.image.width, Is.EqualTo(input.image.width));
-            Assert.That(status.text, Does.EndWith(" ms"));
-            Assert.That(player.isPrepared, Is.True);
-            Assert.That(detector.Keypoints[(int)BodyJoint.Nose].Confidence, Is.GreaterThan(0.3f));
+            Assert.That(modelMenu.value, Is.EqualTo(nameof(MoveNetModel.Lightning)));
+            foreach (var model in new[] { MoveNetModel.Lightning, MoveNetModel.Thunder, MoveNetModel.Lightning })
+            {
+                var version = detector.OutputVersion;
+                modelMenu.value = model.ToString();
+                Assert.That(detector.Model, Is.EqualTo(model));
+                var deadline = Time.realtimeSinceStartup + 30;
+                while ((pose.image == null || detector.OutputVersion < version + 2) &&
+                       detector.LastError == null && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(detector.LastError, Is.Null);
+                Assert.That(detector.OutputVersion, Is.GreaterThanOrEqualTo(version + 2));
+                Assert.That(pose.image, Is.Not.Null, root.Q<Label>("sourceStatus").text);
+                Assert.That(input.image.width, Is.EqualTo(1920));
+                Assert.That(pose.image.width, Is.EqualTo(input.image.width));
+                Assert.That(status.text, Does.EndWith(" ms"));
+                Assert.That(player.isPrepared, Is.True);
+                Assert.That(detector.Keypoints[(int)BodyJoint.Nose].Confidence, Is.GreaterThan(0.3f));
+            }
         }
         finally
         {

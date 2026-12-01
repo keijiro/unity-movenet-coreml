@@ -1,10 +1,12 @@
 # MoveNet Core ML for Unity
 
-This macOS Unity plugin estimates one person's 17 body keypoints from a texture using Google's MoveNet SinglePose Lightning v4. The package includes the native Metal plugin and the compiled Core ML model.
+This macOS Unity plugin estimates one person's 17 body keypoints from a texture using Google's MoveNet SinglePose v4. The package includes the native Metal plugin and the compiled Lightning and Thunder Core ML models.
 
 ## Running the demo
 
 Open [Assets/Main.unity](Assets/Main.unity) in Unity **6000.7.0b11** on macOS 13 or later with Metal, then press Play. The URP scene shows the model input and its estimated skeleton side by side, with the Core ML inference time in milliseconds.
+
+Use the model dropdown to switch between Lightning (192 × 192, the default) and Thunder (256 × 256) during playback.
 
 Use the source dropdown to switch between the included looping MP4 and connected webcams. To try your own movie, put an MP4 in `Assets/StreamingAssets` (subfolders are supported) before starting the scene. Selecting a webcam requests camera access if needed. The demo remembers the last source.
 
@@ -14,7 +16,7 @@ Use the source dropdown to switch between the included looping MP4 and connected
 | --- | --- |
 | `Packages/jp.keijiro.movenet-coreml/` | Installable UPM package, C# API, preprocessing shader and macOS universal bundle |
 | `Plugin/` | Objective-C++ source, native build script and reproducible model conversion |
-| `Assets/` | Demo scene, example overlay and Play Mode integration test |
+| `Assets/` | Demo scene, example overlay and Play Mode integration tests |
 
 To install in another project, choose **Package Manager → Install package from disk** and select the embedded package's `package.json`. See the [component API and frame lifecycle](Packages/jp.keijiro.movenet-coreml/README.md) and [native build instructions](Plugin/README.md).
 

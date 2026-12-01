@@ -6,6 +6,8 @@ using UnityEngine.Rendering;
 
 namespace MoveNet.CoreML {
 
+public enum MoveNetModel { Lightning = 0, Thunder = 1 }
+
 public enum BodyJoint
 {
     Nose, LeftEye, RightEye, LeftEar, RightEar, LeftShoulder, RightShoulder,
@@ -25,16 +27,17 @@ public readonly struct Keypoint
 public sealed class PoseDetector : MonoBehaviour
 {
     [field:SerializeField] public Texture Input { get; set; }
+    [field:SerializeField] public MoveNetModel Model { get; set; }
     public ReadOnlySpan<Keypoint> Keypoints => _points;
     public ulong OutputVersion { get; private set; }
     public double InferenceTime { get; private set; }
     public string LastError { get; private set; }
-    public bool IsReady => _session != IntPtr.Zero &&
+    public bool IsReady => _activeModel == Model && _session != IntPtr.Zero &&
                            NativePlugin.MNState(_session) == NativePlugin.State.Idle;
 
-    const int Size = 192;
     readonly float[] _raw = new float[17 * 3];
     readonly Keypoint[] _points = new Keypoint[17];
+    MoveNetModel _activeModel;
     IntPtr _session, _renderEvent;
     RenderTexture _staging;
     Material _preprocess;
@@ -64,13 +67,31 @@ public sealed class PoseDetector : MonoBehaviour
     {
         OutputVersion = 0;
         InferenceTime = 0;
-        LastError = null;
         Array.Clear(_points, 0, _points.Length);
+        StartSession();
+    }
+
+    void StartSession()
+    {
+        _activeModel = Model;
+        LastError = null;
         if ((Application.platform != RuntimePlatform.OSXEditor &&
              Application.platform != RuntimePlatform.OSXPlayer) ||
             SystemInfo.graphicsDeviceType != GraphicsDeviceType.Metal)
         {
             LastError = "MoveNet requires macOS and Metal.";
+            return;
+        }
+
+        var size = _activeModel switch
+        {
+            MoveNetModel.Lightning => 192,
+            MoveNetModel.Thunder => 256,
+            _ => 0
+        };
+        if (size == 0)
+        {
+            LastError = $"Unsupported MoveNet model: {_activeModel}.";
             return;
         }
 
@@ -83,7 +104,7 @@ public sealed class PoseDetector : MonoBehaviour
 
         _preprocess = new Material(shader);
         _commands = new CommandBuffer { name = "MoveNet input" };
-        _staging = new RenderTexture(Size, Size, 0, GraphicsFormat.B8G8R8A8_UNorm)
+        _staging = new RenderTexture(size, size, 0, GraphicsFormat.B8G8R8A8_UNorm)
             { name = "MoveNet input" };
         if (!_staging.Create())
         {
@@ -92,11 +113,16 @@ public sealed class PoseDetector : MonoBehaviour
         }
 
         _renderEvent = NativePlugin.MNGetRenderEvent();
-        _session = NativePlugin.MNCreate(_staging.GetNativeTexturePtr());
+        _session = NativePlugin.MNCreateForModel(_staging.GetNativeTexturePtr(), _activeModel);
     }
 
     void Update()
     {
+        if (_activeModel != Model)
+        {
+            StopSession();
+            StartSession();
+        }
         if (_session == IntPtr.Zero || LastError != null) return;
         switch (NativePlugin.MNState(_session))
         {
@@ -118,7 +144,9 @@ public sealed class PoseDetector : MonoBehaviour
         if (Input != null) Process(Input);
     }
 
-    void OnDisable()
+    void OnDisable() => StopSession();
+
+    void StopSession()
     {
         if (_session != IntPtr.Zero) NativePlugin.MNRelease(_session);
         _session = IntPtr.Zero;
@@ -126,6 +154,8 @@ public sealed class PoseDetector : MonoBehaviour
         _commands = null;
         Destroy(_preprocess);
         Destroy(_staging);
+        _preprocess = null;
+        _staging = null;
     }
 }
 

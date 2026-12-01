@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MoveNet.CoreML;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -10,23 +11,26 @@ public sealed class PoseOverlay : MonoBehaviour
     const string SourcePreference = "MoveNet.Demo.Source";
     [SerializeField, HideInInspector] Shader _shader;
     readonly Vector4[] _joints = new Vector4[17];
+    readonly List<string> _modelChoices = new() { nameof(MoveNetModel.Lightning), nameof(MoveNetModel.Thunder) };
     Material _material;
     DemoInput _source;
     PoseDetector _detector;
     PanelRenderer _panel;
-    DropdownField _dropdown;
+    DropdownField _sourceMenu, _modelMenu;
     Label _time, _status;
     Image _input, _pose;
     RenderTexture _pending, _presented, _overlay;
     ulong _submittedVersion;
     bool _waiting;
     int _selected;
+    MoveNetModel _shownModel;
 
     void OnEnable()
     {
         _material = new Material(_shader);
         _source = GetComponent<DemoInput>();
         _detector = GetComponent<PoseDetector>();
+        _shownModel = _detector.Model;
         _panel = GetComponent<PanelRenderer>();
         _source.Initialize();
         _selected = _source.Choices.IndexOf(PlayerPrefs.GetString(SourcePreference));
@@ -37,24 +41,29 @@ public sealed class PoseOverlay : MonoBehaviour
 
     void BindUI(PanelRenderer panel, VisualElement root, int version)
     {
-        _dropdown?.UnregisterValueChangedCallback(ChangeSource);
+        _sourceMenu?.UnregisterValueChangedCallback(ChangeSource);
+        _modelMenu?.UnregisterValueChangedCallback(ChangeModel);
         if (root == null) return;
-        _dropdown = root.Q<DropdownField>("sourceDropdown");
+        _sourceMenu = root.Q<DropdownField>("sourceDropdown");
+        _modelMenu = root.Q<DropdownField>("modelDropdown");
         _time = root.Q<Label>("statusLabel");
         _status = root.Q<Label>("sourceStatus");
         _input = root.Q<Image>("inputImage");
         _pose = root.Q<Image>("poseImage");
         _input.scaleMode = _pose.scaleMode = ScaleMode.ScaleToFit;
-        _dropdown.choices = _source.Choices;
-        _dropdown.SetEnabled(_selected >= 0);
-        if (_selected >= 0) _dropdown.SetValueWithoutNotify(_source.Choices[_selected]);
-        _dropdown.RegisterValueChangedCallback(ChangeSource);
+        _sourceMenu.choices = _source.Choices;
+        _sourceMenu.SetEnabled(_selected >= 0);
+        if (_selected >= 0) _sourceMenu.SetValueWithoutNotify(_source.Choices[_selected]);
+        _sourceMenu.RegisterValueChangedCallback(ChangeSource);
+        _modelMenu.choices = _modelChoices;
+        _modelMenu.SetValueWithoutNotify(_shownModel.ToString());
+        _modelMenu.RegisterValueChangedCallback(ChangeModel);
         RefreshView();
     }
 
     void ChangeSource(ChangeEvent<string> change)
     {
-        _selected = _dropdown.index;
+        _selected = _sourceMenu.index;
         _waiting = false;
         ClearFrames();
         _source.Select(_selected);
@@ -62,8 +71,20 @@ public sealed class PoseOverlay : MonoBehaviour
         RefreshView();
     }
 
+    void ChangeModel(ChangeEvent<string> change) => _detector.Model = (MoveNetModel)_modelMenu.index;
+
     void LateUpdate()
     {
+        if (_shownModel != _detector.Model)
+        {
+            _shownModel = _detector.Model;
+            _modelMenu?.SetValueWithoutNotify(_shownModel.ToString());
+            _waiting = false;
+            ClearFrames();
+            _source.RefreshPhoto(_selected);
+            RefreshView();
+        }
+
         if (_waiting && _detector.OutputVersion != _submittedVersion)
         {
             // Keep the displayed pixels paired with the result from that exact frame.
@@ -141,12 +162,13 @@ public sealed class PoseOverlay : MonoBehaviour
     void OnDisable()
     {
         _panel.UnregisterUIReloadCallback(BindUI);
-        _dropdown?.UnregisterValueChangedCallback(ChangeSource);
+        _sourceMenu?.UnregisterValueChangedCallback(ChangeSource);
+        _modelMenu?.UnregisterValueChangedCallback(ChangeModel);
         _waiting = false;
         ClearFrames();
         RefreshView();
         _input = _pose = null;
-        _dropdown = null;
+        _sourceMenu = _modelMenu = null;
         _status = _time = null;
         _source.Release();
         Destroy(_material);
