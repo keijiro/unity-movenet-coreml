@@ -1,0 +1,201 @@
+#import <CoreML/CoreML.h>
+#import <CoreVideo/CoreVideo.h>
+#import <Metal/Metal.h>
+#import "IUnityGraphics.h"
+#import "IUnityGraphicsMetal.h"
+
+#include <atomic>
+#include <chrono>
+
+namespace
+{
+constexpr int InputSize = 192;
+constexpr int JointCount = 17;
+enum State { Loading, Idle, InFlight, Complete, Failed };
+IUnityGraphicsMetalV2 *metal;
+}
+
+// The managed owner, queued render event and GPU completion each hold their own
+// reference. Disabling the component never has to drain Unity's render thread.
+@interface MNInference : NSObject
+{
+@public
+    std::atomic<State> state;
+    NSString *failure;
+    id<MTLTexture> staging;
+    float points[JointCount * 3];
+    double milliseconds;
+}
+- (void)loadWithDevice:(id<MTLDevice>)device;
+- (void)encodeCopy;
+@end
+
+@implementation MNInference
+{
+    MLModel *_model;
+    id<MLFeatureProvider> _input;
+    CVPixelBufferRef _pixels;
+    CVMetalTextureCacheRef _cache;
+    CVMetalTextureRef _view;
+    dispatch_queue_t _queue;
+}
+
+- (instancetype)init
+{
+    if ((self = [super init]))
+    {
+        state = Loading;
+        _queue = dispatch_queue_create("jp.keijiro.movenet-coreml", DISPATCH_QUEUE_SERIAL);
+    }
+    return self;
+}
+
+- (void)dealloc
+{
+    if (_view) CFRelease(_view);
+    if (_cache) CFRelease(_cache);
+    if (_pixels) CFRelease(_pixels);
+}
+
+- (void)fail:(NSString *)reason
+{
+    failure = reason ?: @"Unknown Core ML error.";
+    state = Failed;
+}
+
+- (void)loadWithDevice:(id<MTLDevice>)device
+{
+    dispatch_async(_queue, ^{
+        @autoreleasepool
+        {
+            NSURL *url = [[NSBundle bundleForClass:MNInference.class]
+                URLForResource:@"MoveNet" withExtension:@"mlmodelc"];
+            if (!url || !device)
+                return [self fail:@"The compiled MoveNet model or Unity Metal device is unavailable."];
+
+            NSError *error = nil;
+            MLModelConfiguration *config = [MLModelConfiguration new];
+            config.computeUnits = MLComputeUnitsAll;
+            self->_model = [MLModel modelWithContentsOfURL:url configuration:config error:&error];
+            if (!self->_model) return [self fail:error.localizedDescription];
+
+            NSDictionary *attributes = @{
+                (id)kCVPixelBufferIOSurfacePropertiesKey: @{},
+                (id)kCVPixelBufferMetalCompatibilityKey: @YES
+            };
+            if (CVPixelBufferCreate(nil, InputSize, InputSize, kCVPixelFormatType_32BGRA,
+                (__bridge CFDictionaryRef)attributes, &self->_pixels) != kCVReturnSuccess ||
+                CVMetalTextureCacheCreate(nil, nil, device, nil, &self->_cache) != kCVReturnSuccess ||
+                CVMetalTextureCacheCreateTextureFromImage(nil, self->_cache, self->_pixels,
+                    nil, MTLPixelFormatBGRA8Unorm, InputSize, InputSize, 0, &self->_view) != kCVReturnSuccess)
+                return [self fail:@"Could not create the Metal-backed Core ML input surface."];
+
+            MLFeatureValue *image = [MLFeatureValue featureValueWithPixelBuffer:self->_pixels];
+            self->_input = [[MLDictionaryFeatureProvider alloc]
+                initWithDictionary:@{@"image": image} error:&error];
+            if (!self->_input) return [self fail:error.localizedDescription];
+            self->state = Idle;
+        }
+    });
+}
+
+- (void)predict
+{
+    NSError *error = nil;
+    auto start = std::chrono::steady_clock::now();
+    id<MLFeatureProvider> output = [_model predictionFromFeatures:_input error:&error];
+    milliseconds = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - start).count();
+    if (!output) return [self fail:error.localizedDescription];
+
+    MLMultiArray *array = [output featureValueForName:@"keypoints"].multiArrayValue;
+    if (array.dataType != MLMultiArrayDataTypeFloat32 || ![array.shape isEqual:@[@1, @1, @17, @3]])
+        return [self fail:@"Unexpected MoveNet keypoint tensor type or shape."];
+    [array getBytesWithHandler:^(const void *bytes, NSInteger length) {
+        const float *values = static_cast<const float *>(bytes);
+        auto strides = array.strides;
+        auto jointStride = strides[2].integerValue;
+        auto channelStride = strides[3].integerValue;
+        for (int j = 0; j < JointCount; j++)
+            for (int c = 0; c < 3; c++)
+                self->points[j * 3 + c] = values[j * jointStride + c * channelStride];
+    }];
+    state = Complete;
+}
+
+- (void)encodeCopy
+{
+    metal->EndCurrentCommandEncoder();
+    id<MTLCommandBuffer> buffer = metal->CurrentCommandBuffer();
+    id<MTLBlitCommandEncoder> encoder = [buffer blitCommandEncoder];
+    if (!encoder) return [self fail:@"Could not encode the MoveNet input copy."];
+    [encoder copyFromTexture:staging sourceSlice:0 sourceLevel:0
+                sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(InputSize, InputSize, 1)
+                   toTexture:CVMetalTextureGetTexture(_view) destinationSlice:0
+            destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+    [encoder endEncoding];
+    [buffer addCompletedHandler:^(id<MTLCommandBuffer> completed) {
+        if (completed.status == MTLCommandBufferStatusError)
+            return [self fail:completed.error.localizedDescription];
+        dispatch_async(self->_queue, ^{ @autoreleasepool { [self predict]; } });
+    }];
+}
+@end
+
+#define MN_EXPORT extern "C" __attribute__((visibility("default")))
+
+MN_EXPORT void UnityPluginLoad(IUnityInterfaces *interfaces)
+{
+    metal = interfaces->Get<IUnityGraphicsMetalV2>();
+}
+
+MN_EXPORT void *MNCreate(void *texture)
+{
+    MNInference *session = [MNInference new];
+    session->staging = (__bridge id<MTLTexture>)texture;
+    [session loadWithDevice:metal ? metal->MetalDevice() : nil];
+    return (__bridge_retained void *)session;
+}
+
+MN_EXPORT void MNRelease(void *handle)
+{
+    CFRelease(handle);
+}
+
+static void UNITY_INTERFACE_API RenderEvent(int, void *ticket)
+{
+    @autoreleasepool
+    {
+        MNInference *session = (__bridge_transfer MNInference *)ticket;
+        [session encodeCopy];
+    }
+}
+
+MN_EXPORT UnityRenderingEventAndData MNGetRenderEvent() { return RenderEvent; }
+
+MN_EXPORT void *MNBegin(void *handle)
+{
+    MNInference *session = (__bridge MNInference *)handle;
+    State expected = Idle;
+    if (!session->state.compare_exchange_strong(expected, InFlight)) return nullptr;
+    return (__bridge_retained void *)session;
+}
+
+// An acquire load pairs with the worker publishing its result through state.
+MN_EXPORT int MNState(void *handle)
+{
+    return ((__bridge MNInference *)handle)->state.load();
+}
+
+MN_EXPORT const char *MNError(void *handle)
+{
+    return ((__bridge MNInference *)handle)->failure.UTF8String;
+}
+
+MN_EXPORT void MNRead(void *handle, float *points, double *milliseconds)
+{
+    MNInference *session = (__bridge MNInference *)handle;
+    memcpy(points, session->points, sizeof(session->points));
+    *milliseconds = session->milliseconds;
+    session->state = Idle;
+}

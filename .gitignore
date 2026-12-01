@@ -1,0 +1,14 @@
+.DS_Store
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/obj/
+/Builds/
+/Recordings/
+/UIElementsSchema/
+/*.app
+/*.csproj
+/*.sln
+/.agents/skills/
+/skills-lock.json

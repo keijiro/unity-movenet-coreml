@@ -1,0 +1,7 @@
+{
+  "name": "jp.keijiro.movenet-coreml",
+  "displayName": "MoveNet Core ML",
+  "version": "0.1.0",
+  "unity": "6000.7",
+  "description": "Single-person pose estimation for macOS using MoveNet, Core ML and Metal."
+}

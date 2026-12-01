@@ -1,0 +1,26 @@
+# MoveNet Core ML
+
+Add `MoveNet.CoreML.PoseDetector` to a GameObject. Assign a regular 2D texture or RenderTexture to `Input` for continuous inference. The model loads asynchronously. The component accepts one frame at a time and publishes its result on the Unity main thread.
+
+For explicit frame selection, leave `Input` empty and call `Process(texture)` on the main thread. A return value of `true` means the GPU preprocessing was queued. `false` means the detector is unavailable, busy, or the source is invalid. `IsReady` reports whether a new frame can be submitted. Check `LastError` for platform, model or inference failures.
+
+Read the latest result after `OutputVersion` changes. Zero means the component has yet to publish a pose since it was enabled. For example, in a MonoBehaviour with a `PoseDetector detector` field and a `ulong lastVersion` field:
+
+```csharp
+void Update()
+{
+    if (detector.OutputVersion == lastVersion) return;
+    lastVersion = detector.OutputVersion;
+    var nose = detector.Keypoints[(int)MoveNet.CoreML.BodyJoint.Nose];
+    if (nose.Confidence >= 0.3f)
+        transform.position = new Vector3(nose.Position.x, nose.Position.y, 0);
+}
+```
+
+`Keypoints` is a read-only view of the latest 17 results in MoveNet order. `Position` uses normalized source UV coordinates, with the origin at the bottom left. The GPU letterboxes the entire frame to 192 × 192. The component removes that padding from the returned coordinates. Predictions in the padding can lie outside the source rectangle. Confidence ranges from zero to one. `InferenceTime` measures the completed Core ML prediction in milliseconds.
+
+## Metal and Core ML
+
+The preprocessing shader writes a reusable BGRA texture. A render-thread plugin event copies it into an IOSurface-backed CVPixelBuffer on Unity's Metal command buffer. Once that buffer completes, a serial worker runs Core ML on the shared surface. Unity reads 17 coordinate and confidence triples (204 bytes of float data per prediction). The input stays on the GPU transfer path, and an occupied surface drops further submissions until Unity consumes its result.
+
+The macOS native bundle contains both the arm64 and x86_64 executable slices and the compiled model. Unity includes it in macOS players automatically. The package requires Unity 6.7, Metal and macOS 13 or later. See [third-party notices](THIRD_PARTY_NOTICES.md) for the model license.

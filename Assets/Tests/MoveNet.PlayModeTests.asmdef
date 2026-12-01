@@ -1,0 +1,5 @@
+{
+  "name": "MoveNet.PlayModeTests",
+  "references": ["MoveNet.CoreML"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
