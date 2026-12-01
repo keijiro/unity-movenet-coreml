@@ -136,6 +136,13 @@
         "com.unity.modules.jsonserialize": "1.0.0"
       }
     },
+    "jp.keijiro.klutter-tools": {
+      "version": "2.6.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://registry.npmjs.com"
+    },
     "jp.keijiro.movenet-coreml": {
       "version": "file:jp.keijiro.movenet-coreml",
       "depth": 0,

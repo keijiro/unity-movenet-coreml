@@ -6,7 +6,7 @@ This macOS Unity plugin estimates one person's 17 body keypoints from a texture 
 
 Open [Assets/Main.unity](Assets/Main.unity) in Unity **6000.7.0b11** on macOS 13 or later with Metal, then press Play. The URP scene shows the model input and its estimated skeleton side by side, with the Core ML inference time in milliseconds.
 
-Use the source dropdown to switch between the included looping MP4, the sample photo and connected webcams. To try your own movie, put an MP4 in `Assets/StreamingAssets` (subfolders are supported) before starting the scene. Selecting a webcam requests camera access if needed. The demo remembers the last source.
+Use the source dropdown to switch between the included looping MP4 and connected webcams. To try your own movie, put an MP4 in `Assets/StreamingAssets` (subfolders are supported) before starting the scene. Selecting a webcam requests camera access if needed. The demo remembers the last source.
 
 ## Project layout
 
@@ -18,4 +18,4 @@ Use the source dropdown to switch between the included looping MP4, the sample p
 
 To install in another project, choose **Package Manager → Install package from disk** and select the embedded package's `package.json`. See the [component API and frame lifecycle](Packages/jp.keijiro.movenet-coreml/README.md) and [native build instructions](Plugin/README.md).
 
-The bundled test video pans across the sample photograph. The photograph of astronaut Eileen Collins is from NASA, distributed in [scikit-image's example data](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut). Model credits and license terms are in the [package notices](Packages/jp.keijiro.movenet-coreml/THIRD_PARTY_NOTICES.md).
+The bundled test video, `8929214-hd_1920_1080_30fps.mp4`, is [Woman Dancing on the Street by RDNE Stock project on Pexels](https://www.pexels.com/video/woman-dancing-on-the-street-8929214/). Model credits and license terms are in the [package notices](Packages/jp.keijiro.movenet-coreml/THIRD_PARTY_NOTICES.md).

@@ -15,10 +15,10 @@ namespace MoveNet.Tests {
 public sealed class DemoSceneTests
 {
     [UnityTest]
-    public IEnumerator SwitchesBetweenVideoAndPhoto()
+    public IEnumerator DisplaysPoseFromBundledVideo()
     {
         const string key = "MoveNet.Demo.Source";
-        const string videoChoice = "Video · Astronaut.mp4";
+        const string videoChoice = "Video · " + PoseDetectorTests.TestVideo;
         var saved = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
         PlayerPrefs.SetString(key, videoChoice);
         var scene = default(Scene);
@@ -44,24 +44,19 @@ public sealed class DemoSceneTests
             var status = root.Q<Label>("statusLabel");
 
             Assert.That(menu.value, Is.EqualTo(videoChoice));
-            foreach (var choice in new[] { videoChoice, "Photo · Astronaut", videoChoice })
-            {
-                menu.value = choice;
-                var movie = choice == videoChoice;
-                var version = detector.OutputVersion;
-                var deadline = Time.realtimeSinceStartup + 30;
-                while ((pose.image == null || detector.OutputVersion < version + (movie ? 2UL : 1UL)) &&
-                       detector.LastError == null && Time.realtimeSinceStartup < deadline)
-                    yield return null;
-                Assert.That(detector.LastError, Is.Null);
-                Assert.That(detector.OutputVersion, Is.GreaterThanOrEqualTo(version + (movie ? 2UL : 1UL)));
-                Assert.That(pose.image, Is.Not.Null, root.Q<Label>("sourceStatus").text);
-                Assert.That(input.image.width, Is.EqualTo(movie ? 480 : 512));
-                Assert.That(pose.image.width, Is.EqualTo(input.image.width));
-                Assert.That(status.text, Does.EndWith(" ms"));
-                Assert.That(player.isPrepared, Is.EqualTo(movie));
-                Assert.That(detector.Keypoints[(int)BodyJoint.Nose].Confidence, Is.GreaterThan(0.3f));
-            }
+            var version = detector.OutputVersion;
+            var deadline = Time.realtimeSinceStartup + 30;
+            while ((pose.image == null || detector.OutputVersion < version + 2) &&
+                   detector.LastError == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(detector.LastError, Is.Null);
+            Assert.That(detector.OutputVersion, Is.GreaterThanOrEqualTo(version + 2));
+            Assert.That(pose.image, Is.Not.Null, root.Q<Label>("sourceStatus").text);
+            Assert.That(input.image.width, Is.EqualTo(1920));
+            Assert.That(pose.image.width, Is.EqualTo(input.image.width));
+            Assert.That(status.text, Does.EndWith(" ms"));
+            Assert.That(player.isPrepared, Is.True);
+            Assert.That(detector.Keypoints[(int)BodyJoint.Nose].Confidence, Is.GreaterThan(0.3f));
         }
         finally
         {

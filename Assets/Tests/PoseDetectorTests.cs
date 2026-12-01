@@ -1,21 +1,35 @@
 using System.Collections;
+using System.IO;
 using MoveNet.CoreML;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.Video;
 
 namespace MoveNet.Tests {
 
 public sealed class PoseDetectorTests
 {
+    internal const string TestVideo = "8929214-hd_1920_1080_30fps.mp4";
+
     [UnityTest]
-    public IEnumerator DetectsFaceInTextureAndWideRenderTexture()
+    public IEnumerator DetectsPoseInVideoFrameAndWideRenderTexture()
     {
         var detector = new GameObject("Pose detector test").AddComponent<PoseDetector>();
-        var image = Resources.Load<Texture2D>("Astronaut");
+        var player = detector.gameObject.AddComponent<VideoPlayer>();
         var wide = new RenderTexture(640, 384, 0);
         try
         {
+            player.renderMode = VideoRenderMode.APIOnly;
+            player.audioOutputMode = VideoAudioOutputMode.None;
+            player.url = new System.Uri(Path.Combine(Application.streamingAssetsPath, TestVideo)).AbsoluteUri;
+            player.Play();
+            var frameDeadline = Time.realtimeSinceStartup + 10;
+            while ((player.texture == null || player.frame < 0) && Time.realtimeSinceStartup < frameDeadline)
+                yield return null;
+            player.Pause();
+            var image = player.texture;
+            Assert.That(image, Is.Not.Null);
             Graphics.Blit(image, wide);
             foreach (var source in new Texture[] { image, wide })
             {
@@ -32,8 +46,8 @@ public sealed class PoseDetectorTests
                 Assert.That(detector.Keypoints.Length, Is.EqualTo(17));
                 var nose = detector.Keypoints[(int)BodyJoint.Nose];
                 Assert.That(nose.Confidence, Is.GreaterThan(0.3f));
-                Assert.That(nose.Position.x, Is.EqualTo(0.43f).Within(0.04f));
-                Assert.That(nose.Position.y, Is.EqualTo(0.76f).Within(0.04f));
+                Assert.That(nose.Position.x, Is.EqualTo(0.46f).Within(0.04f));
+                Assert.That(nose.Position.y, Is.EqualTo(0.80f).Within(0.04f));
 
                 // Tear down while the render event still owns the submitted frame.
                 Assert.That(detector.Process(source), Is.True);
