@@ -37,7 +37,7 @@ public sealed class PoseOverlay : MonoBehaviour
         _source.Initialize();
         _selected = _source.Choices.IndexOf(PlayerPrefs.GetString(SourcePreference));
         if (_selected < 0 && _source.Choices.Count > 0) _selected = 0;
-        _source.Select(_selected);
+        SelectSource();
         _panel.RegisterUIReloadCallback(BindUI);
     }
 
@@ -71,9 +71,16 @@ public sealed class PoseOverlay : MonoBehaviour
         _selected = _sourceMenu.index;
         _waiting = false;
         ClearFrames();
-        _source.Select(_selected);
+        SelectSource();
         PlayerPrefs.SetString(SourcePreference, change.newValue);
         RefreshView();
+    }
+
+    void SelectSource()
+    {
+        _detector.ResetTracking();
+        _detector.TrackPose = _source.IsContinuous(_selected);
+        _source.Select(_selected);
     }
 
     void ChangeModel(ChangeEvent<string> change) => _detector.Model = (MoveNetModel)_modelMenu.index;
@@ -113,7 +120,8 @@ public sealed class PoseOverlay : MonoBehaviour
 
         if (!_waiting && _detector.IsReady)
         {
-            var frame = _source.TakeFrame();
+            var frame = _source.TakeFrame(out var looped);
+            if (looped) _detector.ResetTracking();
             if (frame != null) Submit(frame);
         }
         if (_status != null)

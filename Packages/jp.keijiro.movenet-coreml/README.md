@@ -10,6 +10,10 @@ You can change either setting while the component is enabled. `IsReady` becomes 
 
 For explicit frame selection, leave `Input` empty and call `Process(texture)` on the main thread. A return value of `true` means the GPU preprocessing was queued. `false` means the detector is unavailable, busy, or the source is invalid. `IsReady` reports whether a new frame can be submitted. Check `LastError` for platform, model or inference failures.
 
+Enable **Track Pose** in the Inspector or set `detector.TrackPose = true` for consecutive frames of one subject. The first inference uses the full frame. Each completed pose sets a square crop for the next submission using the hips, shoulders and other confident joints. When the torso is lost or the crop becomes too large, the next submission uses the full frame again. Tracking is off by default. [MoveNet video cropping algorithm](https://www.tensorflow.org/hub/tutorials/movenet#video_image_sequence_example)
+
+Call `detector.ResetTracking()` on the main thread when seeking or switching streams through `Process`, even if the new stream has the same dimensions. Alternating textures from the same stream can share tracking history. Changing the assigned `Input`, changing frame dimensions or restarting the model session resets the crop automatically. A pending prediction still publishes its original coordinates after a reset, and the next frame starts with the full image.
+
 Read the latest result after `OutputVersion` changes. Zero means the component has yet to publish a pose since it was enabled. For example, in a MonoBehaviour with a `PoseDetector detector` field and a `ulong lastVersion` field:
 
 ```csharp
@@ -23,7 +27,7 @@ void Update()
 }
 ```
 
-`Keypoints` is a read-only view of the latest 17 results in MoveNet order. `Position` uses normalized source UV coordinates, with the origin at the bottom left. The GPU letterboxes the entire frame to 192 × 192 for Lightning or 256 × 256 for Thunder. The component removes that padding from the returned coordinates. Predictions in the padding can lie outside the source rectangle. Confidence ranges from zero to one. `InferenceTime` measures the completed Core ML prediction in milliseconds.
+`Keypoints` is a read-only view of the latest 17 results in MoveNet order. `Position` uses normalized source UV coordinates, with the origin at the bottom left. The GPU samples the full frame or tracking crop into 192 × 192 for Lightning or 256 × 256 for Thunder and fills areas outside the source with black. The component maps each prediction back to the source, including positions outside the source rectangle. Confidence ranges from zero to one. `InferenceTime` measures the completed Core ML prediction in milliseconds.
 
 ## Metal and Core ML
 

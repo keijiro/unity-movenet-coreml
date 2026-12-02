@@ -53,6 +53,32 @@ public sealed class PoseDetectorTests
                 Assert.That(nose.Position.x, Is.EqualTo(0.46f).Within(0.04f));
                 Assert.That(nose.Position.y, Is.EqualTo(0.80f).Within(0.04f));
 
+                if (source == wide)
+                {
+                    detector.TrackPose = true;
+                    yield return SubmitAndWait(detector, source);
+                    var full = detector.Keypoints.ToArray();
+                    Assert.That(PoseCrop.FromPose(full, new Vector2Int(wide.width, wide.height)).width,
+                                Is.LessThan(1));
+
+                    // Reset while the tracked frame is in flight. It still needs its own
+                    // transform, but its completion must not seed the following frame.
+                    yield return SubmitAndWait(detector, source, resetAfterSubmit: true);
+                    nose = detector.Keypoints[(int)BodyJoint.Nose];
+                    Assert.That(nose.Position.x, Is.EqualTo(0.46f).Within(0.04f));
+                    Assert.That(nose.Position.y, Is.EqualTo(0.80f).Within(0.04f));
+                    var maxDifference = 0f;
+                    for (var i = 0; i < full.Length; i++)
+                        maxDifference = Mathf.Max(maxDifference, Vector2.Distance(
+                            full[i].Position, detector.Keypoints[i].Position));
+                    Assert.That(maxDifference, Is.GreaterThan(0.001f));
+
+                    yield return SubmitAndWait(detector, source);
+                    for (var i = 0; i < full.Length; i++)
+                        Assert.That(Vector2.Distance(full[i].Position, detector.Keypoints[i].Position),
+                                    Is.LessThan(0.001f));
+                }
+
                 // Tear down while the render event still owns the submitted frame.
                 Assert.That(detector.Process(source), Is.True);
                 detector.enabled = false;
@@ -64,6 +90,17 @@ public sealed class PoseDetectorTests
             Object.Destroy(wide);
             Object.Destroy(host);
         }
+    }
+
+    static IEnumerator SubmitAndWait(PoseDetector detector, Texture source, bool resetAfterSubmit = false)
+    {
+        var version = detector.OutputVersion;
+        Assert.That(detector.Process(source), Is.True, detector.LastError);
+        if (resetAfterSubmit) detector.ResetTracking();
+        var deadline = Time.realtimeSinceStartup + 30;
+        while (detector.OutputVersion == version && detector.LastError == null &&
+               Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(detector.OutputVersion, Is.EqualTo(version + 1), detector.LastError);
     }
 }
 

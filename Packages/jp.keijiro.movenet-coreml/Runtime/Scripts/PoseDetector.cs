@@ -35,6 +35,8 @@ public readonly struct Keypoint
 public sealed class PoseDetector : MonoBehaviour
 {
     [field:SerializeField] public Texture Input { get; set; }
+    [field:SerializeField, Tooltip("Crop around the previous pose when processing consecutive frames of one subject.")]
+    public bool TrackPose { get; set; }
     [field:SerializeField] public MoveNetModel Model { get; set; }
     [field:SerializeField, Tooltip("Compute units Core ML may use for prediction.")]
     public MoveNetComputeUnits ComputeUnits { get; set; } = MoveNetComputeUnits.All;
@@ -52,7 +54,18 @@ public sealed class PoseDetector : MonoBehaviour
     RenderTexture _staging;
     Material _preprocess;
     CommandBuffer _commands;
-    Vector2 _scale;
+    Texture _lastInput;
+    Rect? _nextCrop;
+    Rect _submittedCrop;
+    Vector2Int _submittedSize;
+    bool _trackSubmittedFrame;
+
+    // An older result can still be read with its own crop after a stream switch.
+    public void ResetTracking()
+    {
+        _nextCrop = null;
+        _trackSubmittedFrame = false;
+    }
 
     // Submit from Unity's main thread. Only one frame owns the shared surface.
     public bool Process(Texture source)
@@ -63,9 +76,13 @@ public sealed class PoseDetector : MonoBehaviour
         var ticket = NativePlugin.MNBegin(_session);
         if (ticket == IntPtr.Zero) return false;
 
-        var longest = Mathf.Max(source.width, source.height);
-        _scale = new Vector2((float)source.width / longest, (float)source.height / longest);
-        _preprocess.SetVector("_Scale", _scale);
+        var size = new Vector2Int(source.width, source.height);
+        if (!TrackPose || size != _submittedSize) ResetTracking();
+        _submittedCrop = _nextCrop ?? PoseCrop.FullFrame(size);
+        _submittedSize = size;
+        _trackSubmittedFrame = TrackPose;
+        _preprocess.SetVector("_Crop", new Vector4(_submittedCrop.x, _submittedCrop.y,
+                                                    _submittedCrop.width, _submittedCrop.height));
         _commands.Clear();
         _commands.Blit(source, _staging, _preprocess);
         _commands.IssuePluginEventAndData(_renderEvent, 0, ticket);
@@ -83,6 +100,7 @@ public sealed class PoseDetector : MonoBehaviour
 
     void StartSession()
     {
+        ResetTracking();
         _activeSettings = (Model, ComputeUnits);
         LastError = null;
         if ((Application.platform != RuntimePlatform.OSXEditor &&
@@ -129,6 +147,8 @@ public sealed class PoseDetector : MonoBehaviour
 
     void Update()
     {
+        if (Input != _lastInput || !TrackPose) ResetTracking();
+        _lastInput = Input;
         if (_activeSettings != (Model, ComputeUnits))
         {
             StopSession();
@@ -141,10 +161,11 @@ public sealed class PoseDetector : MonoBehaviour
                 NativePlugin.MNRead(_session, _raw, out var milliseconds);
                 for (var i = 0; i < _points.Length; i++)
                 {
-                    var x = (_raw[3 * i + 1] - 0.5f) / _scale.x + 0.5f;
-                    var y = (0.5f - _raw[3 * i]) / _scale.y + 0.5f;
-                    _points[i] = new Keypoint(new Vector2(x, y), _raw[3 * i + 2]);
+                    var uv = new Vector2(_raw[3 * i + 1], 1 - _raw[3 * i]);
+                    var position = _submittedCrop.position + uv * _submittedCrop.size;
+                    _points[i] = new Keypoint(position, _raw[3 * i + 2]);
                 }
+                if (_trackSubmittedFrame) _nextCrop = PoseCrop.FromPose(_points, _submittedSize);
                 InferenceTime = milliseconds;
                 OutputVersion++;
                 break;

@@ -8,6 +8,8 @@ Open [Assets/Main.unity](Assets/Main.unity) in Unity **6000.7.0b11** on macOS 13
 
 Use the model dropdown to switch between Lightning (192 × 192, the default) and Thunder (256 × 256) during playback.
 
+For video and webcam input, the demo starts with the full frame and then crops around the previous pose. It returns to the full frame when the model loses the torso. The overlay uses the original image coordinates throughout.
+
 Use the compute units dropdown to switch between **All (Automatic)**, **CPU Only**, **CPU + GPU**, and **CPU + Neural Engine** during playback. The demo reports the duration of a Core ML prediction in milliseconds. Core ML assigns supported operations to the Neural Engine and can run other operations on the CPU.
 
 To measure ANE activity on Apple silicon, keep the model and source fixed, then use the Neural Engine track to record **CPU Only** and **CPU + Neural Engine**. [Instruments Core ML template](https://developer.apple.com/videos/play/wwdc2022/10027/)

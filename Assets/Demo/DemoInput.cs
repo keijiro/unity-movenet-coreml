@@ -17,6 +17,7 @@ public sealed class DemoInput : MonoBehaviour
     readonly List<(Kind kind, string location)> _sources = new();
     internal List<string> Choices { get; } = new();
     internal string Status { get; private set; }
+    internal bool IsContinuous(int index) => index >= 0 && _sources[index].kind != Kind.Photo;
     VideoPlayer _video;
     WebCamTexture _camera;
     Texture _still;
@@ -121,8 +122,9 @@ public sealed class DemoInput : MonoBehaviour
         }
     }
 
-    internal Texture TakeFrame()
+    internal Texture TakeFrame(out bool looped)
     {
+        looped = false;
         Texture frame;
         if (_still != null)
         {
@@ -134,6 +136,7 @@ public sealed class DemoInput : MonoBehaviour
         else if (_video.isPrepared && _video.texture != null &&
                  _video.frame >= 0 && _video.frame != _lastFrame)
         {
+            looped = _video.frame < _lastFrame;
             _lastFrame = _video.frame;
             frame = _video.texture;
         }
