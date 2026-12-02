@@ -1,6 +1,6 @@
 # MoveNet Core ML Package for Unity
 
-![MoveNet tracking a street dancer’s joints through a leap](Docs/Demo.gif)
+![MoveNet tracking a street dancer’s joints through a leap](https://raw.githubusercontent.com/keijiro/unity-movenet-coreml/main/Docs/Demo.gif)
 
 This macOS Unity package uses Core ML and Metal to estimate 17 body keypoints
 for one person in a texture. It includes both Lightning and Thunder variants
@@ -8,8 +8,8 @@ of Google's MoveNet SinglePose v4.
 
 ## Running the demo
 
-Open the project in Unity `6000.7.0b11`, download the sample videos when
-prompted, then open [Assets/Main.unity](Assets/Main.unity) and press Play.
+Open the repository project in Unity `6000.7.0b11`, download the sample videos when
+prompted, then open [Assets/Main.unity][scene] and press Play.
 The Editor and standalone player require Metal and macOS 13 or later.
 
 Choose a video or webcam from the source dropdown. To use your own video,
@@ -25,33 +25,84 @@ Engine** in [Instruments][instruments].
 
 ## Installing the package in your project
 
-In a Unity 6.7 project, open Package Manager and choose **Install package
-from disk**. Select `Packages/jp.keijiro.movenet-coreml/package.json` from
-a local checkout of this repository. The package includes the native plugin
-and both compiled models.
+Download the signed `.tgz` from [GitHub Releases][releases]. In a Unity 6.7
+project, open Package Manager, choose **Install package from tarball**, and
+select the downloaded file. It includes the native plugin and both compiled
+models. To install from a local checkout, choose **Install package from disk**
+and select `Packages/jp.keijiro.movenet-coreml/package.json`.
 
 ## PoseDetector
 
-Add `MoveNet.CoreML.PoseDetector` to a GameObject and assign a 2D texture
-or RenderTexture to its **Input** for continuous inference. For a video or
-webcam, enable **Track Pose** to crop around the previous pose. The detector
-starts with the full frame and returns to it when it loses the torso.
+Add `MoveNet.CoreML.PoseDetector` to a GameObject. Assign a regular 2D texture
+or RenderTexture to `Input` for continuous inference. The model loads
+asynchronously. The component accepts one frame at a time and publishes its
+result on the Unity main thread.
 
-Read `Keypoints` when `OutputVersion` changes. Each keypoint has a confidence
-score from 0 to 1 and a position in the original texture's UV coordinates,
-with the origin at the bottom left. This example logs the left wrist's
-position when its confidence reaches 0.3.
+Select the model in the **Model** field in the Inspector or set
+`detector.Model = MoveNet.CoreML.MoveNetModel.Thunder` on the main thread. The
+default is `Lightning`.
+
+Select **Compute Units** in the Inspector or set `detector.ComputeUnits =
+MoveNet.CoreML.MoveNetComputeUnits.CpuAndNeuralEngine` on the main thread. The
+default is **All (Automatic)**. The other options are **CPU Only**, **CPU +
+GPU**, and **CPU + Neural Engine**. The last option permits Core ML to use the
+ANE on supported hardware and to run other operations on the CPU.
+
+You can change either setting while the component is enabled. `IsReady`
+becomes true after the new configuration loads, and the most recent result
+stays available until it publishes a pose.
+
+For explicit frame selection, leave `Input` empty and call `Process(texture)`
+on the main thread. A return value of `true` means the GPU preprocessing was
+queued. `false` means the detector is unavailable, busy, or the source is
+invalid. `IsReady` reports whether a new frame can be submitted. Check
+`LastError` for platform, model or inference failures.
+
+Enable **Track Pose** in the Inspector or set `detector.TrackPose = true` for
+consecutive frames of one subject. The first inference uses the full frame.
+Each completed pose sets a square crop for the next submission using the hips,
+shoulders and other confident joints. When the torso is lost or the crop
+becomes too large, the next submission uses the full frame again. Tracking is
+off by default. [MoveNet video cropping
+algorithm](https://www.tensorflow.org/hub/tutorials/movenet#video_image_sequence_example)
+
+Call `detector.ResetTracking()` on the main thread when seeking or switching
+streams through `Process`, even if the new stream has the same dimensions.
+Alternating textures from the same stream can share tracking history. Changing
+the assigned `Input`, changing frame dimensions or restarting the model
+session resets the crop automatically. A pending prediction still publishes
+its original coordinates after a reset, and the next frame starts with the
+full image.
+
+Read the latest result after `OutputVersion` changes. Zero means the component
+has yet to publish a pose since it was enabled. This example moves a
+GameObject when the detector publishes a confident nose position. It uses a
+`PoseDetector detector` field and a `ulong lastVersion` field.
 
 ```csharp
-var wrist = detector.Keypoints[(int)MoveNet.CoreML.BodyJoint.LeftWrist];
-if (wrist.Confidence >= 0.3f)
-    Debug.Log(wrist.Position);
+void Update()
+{
+    if (detector.OutputVersion == lastVersion) return;
+    lastVersion = detector.OutputVersion;
+    var nose = detector.Keypoints[(int)MoveNet.CoreML.BodyJoint.Nose];
+    if (nose.Confidence >= 0.3f)
+        transform.position = new Vector3(nose.Position.x, nose.Position.y, 0);
+}
 ```
 
-To submit individual frames, leave **Input** empty and call
-`detector.Process(texture)` on the main thread. A return value of `true`
-means the detector accepted the frame. See the [component API][api] for
-readiness, result lifetime and tracking resets.
+`Keypoints` is a read-only view of the latest 17 results in MoveNet order.
+Copy the points if you need to keep a particular pose across updates.
+`Position` uses normalized source UV coordinates, with the origin at the
+bottom left. Positions in the padded part of the model input can fall outside
+the source rectangle. Confidence ranges from zero to one. `InferenceTime`
+measures the completed Core ML prediction in milliseconds.
+
+## Platform requirements
+
+The macOS native bundle contains both the arm64 and x86_64 executable slices
+and the compiled Lightning and Thunder models. Unity includes it in macOS
+players automatically. The package requires Unity 6.7, Metal and macOS 13 or
+later.
 
 ## License and attribution
 
@@ -64,10 +115,11 @@ The sample videos and the footage used in the demo GIF are covered by the
 [Pexels License][pexels]. The GIF features [*Woman Dancing on the Street*
 by RDNE Stock project][video].
 
-[api]: Packages/jp.keijiro.movenet-coreml/README.md
-[architecture]: Docs/Architecture.md
-[build]: Docs/NativeBuild.md
+[scene]: https://github.com/keijiro/unity-movenet-coreml/blob/main/Assets/Main.unity
+[architecture]: https://github.com/keijiro/unity-movenet-coreml/blob/main/Docs/Architecture.md
+[build]: https://github.com/keijiro/unity-movenet-coreml/blob/main/Docs/NativeBuild.md
 [instruments]: https://developer.apple.com/videos/play/wwdc2022/10027/
-[notices]: Packages/jp.keijiro.movenet-coreml/THIRD_PARTY_NOTICES.md
+[notices]: https://github.com/keijiro/unity-movenet-coreml/blob/main/Packages/jp.keijiro.movenet-coreml/THIRD_PARTY_NOTICES.md
 [pexels]: https://www.pexels.com/license/
 [video]: https://www.pexels.com/video/woman-dancing-on-the-street-8929214/
+[releases]: https://github.com/keijiro/unity-movenet-coreml/releases

@@ -25,7 +25,7 @@ The demo leaves `Input` empty and drives submission from `LateUpdate`. That give
 | Core ML → native plugin | The `keypoints` feature is a float32 array of shape `[1, 1, 17, 3]`. Each joint carries normalized crop coordinates in `(y, x)` order and a confidence score. |
 | Native plugin → Unity | The plugin returns 17 packed triples (204 bytes) and a separate prediction time. Unity publishes positions in the original source UVs, in `BodyJoint` order. |
 
-The submitted crop belongs to the image being predicted. The crop for the following image is a separate piece of tracking history. This distinction matters whenever an application seeks, changes streams or requests several independent poses at the same resolution. The [package API](../Packages/jp.keijiro.movenet-coreml/README.md) describes which changes a caller must signal.
+The submitted crop belongs to the image being predicted. The crop for the following image is a separate piece of tracking history. This distinction matters whenever an application seeks, changes streams or requests several independent poses at the same resolution. The [package API](../README.md#posedetector) describes which changes a caller must signal.
 
 ## Model variants
 

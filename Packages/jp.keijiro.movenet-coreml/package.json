@@ -1,8 +1,11 @@
 {
   "name": "jp.keijiro.movenet-coreml",
   "displayName": "MoveNet Core ML",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "Apache-2.0",
   "unity": "6000.7",
-  "description": "Single-person pose estimation for macOS using MoveNet, Core ML and Metal."
+  "description": "Single-person pose estimation for macOS using MoveNet, Core ML and Metal.",
+  "_upm": {
+    "changelog": "<b>Added</b><br>- Estimate 17 keypoints for one person in a Unity texture using Core ML and Metal on macOS.<br>- Choose between the bundled MoveNet SinglePose Lightning and Thunder models and select which compute units Core ML may use.<br>- Submit frames individually or process an assigned texture continuously, with optional adaptive cropping for video tracking."
+  }
 }
