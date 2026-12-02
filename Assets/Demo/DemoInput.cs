@@ -8,17 +8,18 @@ using UnityEngine.Video;
 
 namespace MoveNet.Demo {
 
-[RequireComponent(typeof(VideoPlayer))]
 public sealed class DemoInput : MonoBehaviour
 {
     enum Kind { Video, Photo, Camera }
 
+    // Keep the API-only player on a separate object: its Inspector checks
+    // the local PanelRenderer for a material texture even in API-only mode.
+    [SerializeField] VideoPlayer _video;
     [SerializeField] Texture2D _photo;
     readonly List<(Kind kind, string location)> _sources = new();
     internal List<string> Choices { get; } = new();
     internal string Status { get; private set; }
     internal bool IsContinuous(int index) => index >= 0 && _sources[index].kind != Kind.Photo;
-    VideoPlayer _video;
     WebCamTexture _camera;
     Texture _still;
     long _lastFrame;
@@ -26,7 +27,6 @@ public sealed class DemoInput : MonoBehaviour
 
     internal void Initialize()
     {
-        _video = GetComponent<VideoPlayer>();
         _video.playOnAwake = false;
         _video.renderMode = VideoRenderMode.APIOnly;
         _video.audioOutputMode = VideoAudioOutputMode.None;

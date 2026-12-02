@@ -30,7 +30,7 @@ public sealed class DemoSceneTests
             var panel = scene.GetRootGameObjects().Select(go => go.GetComponent<PanelRenderer>())
                 .Single(component => component != null);
             var detector = panel.GetComponent<PoseDetector>();
-            var player = panel.GetComponent<VideoPlayer>();
+            var player = panel.GetComponentInChildren<VideoPlayer>();
             VisualElement root = null;
             void OnReload(PanelRenderer renderer, VisualElement tree, int version) => root = tree;
             panel.RegisterUIReloadCallback(OnReload);
