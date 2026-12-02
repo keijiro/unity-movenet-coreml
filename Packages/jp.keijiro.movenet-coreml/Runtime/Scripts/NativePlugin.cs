@@ -6,6 +6,7 @@ namespace MoveNet.CoreML {
 internal static class NativePlugin
 {
     const string Library = "MoveNetPlugin";
+    // MNState returns the native enum as an int. Its ordinals are part of the ABI.
     internal enum State { Loading, Idle, InFlight, Complete, Failed }
 
     [DllImport(Library)] internal static extern IntPtr MNCreateWithOptions

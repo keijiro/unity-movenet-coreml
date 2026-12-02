@@ -27,10 +27,8 @@ void Update()
 }
 ```
 
-`Keypoints` is a read-only view of the latest 17 results in MoveNet order. `Position` uses normalized source UV coordinates, with the origin at the bottom left. The GPU samples the full frame or tracking crop into 192 × 192 for Lightning or 256 × 256 for Thunder and fills areas outside the source with black. The component maps each prediction back to the source, including positions outside the source rectangle. Confidence ranges from zero to one. `InferenceTime` measures the completed Core ML prediction in milliseconds.
+`Keypoints` is a read-only view of the latest 17 results in MoveNet order. Copy the points if you need to keep a particular pose across updates. `Position` uses normalized source UV coordinates, with the origin at the bottom left. Positions in the padded part of the model input can fall outside the source rectangle. Confidence ranges from zero to one. `InferenceTime` measures the completed Core ML prediction in milliseconds.
 
-## Metal and Core ML
-
-The preprocessing shader writes a reusable BGRA texture. A render-thread plugin event copies it into an IOSurface-backed CVPixelBuffer on Unity's Metal command buffer. Once that buffer completes, a serial worker runs Core ML on the shared surface. Unity reads 17 coordinate and confidence triples (204 bytes of float data per prediction). The input stays on the GPU transfer path, and an occupied surface drops further submissions until Unity consumes its result.
+## Platform requirements
 
 The macOS native bundle contains both the arm64 and x86_64 executable slices and the compiled Lightning and Thunder models. Unity includes it in macOS players automatically. The package requires Unity 6.7, Metal and macOS 13 or later. See [third-party notices](THIRD_PARTY_NOTICES.md) for the model license.

@@ -69,6 +69,8 @@ public sealed class PoseOverlay : MonoBehaviour
     void ChangeSource(ChangeEvent<string> change)
     {
         _selected = _sourceMenu.index;
+        // A result from the old source may still arrive. Its snapshot is being
+        // discarded, so it must never be presented over the new source.
         _waiting = false;
         ClearFrames();
         SelectSource();
@@ -120,6 +122,8 @@ public sealed class PoseOverlay : MonoBehaviour
 
         if (!_waiting && _detector.IsReady)
         {
+            // TakeFrame consumes a photo or marks a video frame seen. Asking
+            // only when ready leaves the source free to advance during inference.
             var frame = _source.TakeFrame(out var looped);
             if (looped) _detector.ResetTracking();
             if (frame != null) Submit(frame);
@@ -136,6 +140,8 @@ public sealed class PoseOverlay : MonoBehaviour
         var camera = frame as WebCamTexture;
         var angle = camera != null ? camera.videoRotationAngle : 0;
         var portrait = angle % 180 != 0;
+        // Correct camera orientation in the snapshot used for inference and
+        // display. Quarter turns exchange the output width and height.
         EnsureTexture(ref _pending, portrait ? frame.height : frame.width,
                       portrait ? frame.width : frame.height);
         if (camera != null)

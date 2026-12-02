@@ -15,7 +15,9 @@ NETWORK_OP_PREFIXES = tuple("movenet/StatefulPartitionedCall/" + scope for scope
 
 
 def use_float16(op):
-    # Keep the pose decoder in float32 so that peak selection retains its precision.
+    # Half precision lets Core ML place convolutions and prediction heads on
+    # the Neural Engine. Keep peak selection in float32 because rounding can
+    # change which heatmap location wins, moving the joint to another pixel.
     return op.op_type == "conv" or op.name.startswith(NETWORK_OP_PREFIXES)
 
 
@@ -48,6 +50,8 @@ def convert(saved_model, output, variant):
         skip_model_load=True,
     )
     spec = model.get_spec()
+    # Export a stable feature name for the native reader even if conversion
+    # assigns a generated name to the TensorFlow identity.
     ct.utils.rename_feature(spec, spec.description.output[0].name, "keypoints")
     result = ct.models.MLModel(spec, weights_dir=model.weights_dir, skip_model_load=True)
     result.author = "Google"

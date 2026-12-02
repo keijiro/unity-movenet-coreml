@@ -20,6 +20,8 @@ static const int2 Bones[16] =
 float4 FragPose(v2f_img input) : SV_Target
 {
     float2 uv = input.uv;
+    // Measure distances in image-height units so circles stay round and bone
+    // thickness is independent of the direction of a segment.
     float2 metric = float2(_Aspect, 1);
     float edge = 1, joint = 1;
     for (int i = 0; i < 16; i++)
@@ -27,6 +29,8 @@ float4 FragPose(v2f_img input) : SV_Target
         float3 a = _Joints[Bones[i].x].xyz, b = _Joints[Bones[i].y].xyz;
         if (min(a.z, b.z) < 0.3) continue;
         float2 p = (uv - a.xy) * metric, d = (b.xy - a.xy) * metric;
+        // Clamp the projection to the segment. Coincident joints then draw
+        // as a point, including when their separation is exactly zero.
         edge = min(edge, length(p - d * saturate(dot(p, d) / max(dot(d, d), 1e-8))));
     }
     for (int j = 0; j < 17; j++)

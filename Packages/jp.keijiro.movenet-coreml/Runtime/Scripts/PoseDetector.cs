@@ -60,7 +60,8 @@ public sealed class PoseDetector : MonoBehaviour
     Vector2Int _submittedSize;
     bool _trackSubmittedFrame;
 
-    // An older result can still be read with its own crop after a stream switch.
+    // The pending result still needs _submittedCrop to recover its source UVs.
+    // Discard only the history that could steer the first frame of the new stream.
     public void ResetTracking()
     {
         _nextCrop = null;
@@ -77,6 +78,8 @@ public sealed class PoseDetector : MonoBehaviour
         if (ticket == IntPtr.Zero) return false;
 
         var size = new Vector2Int(source.width, source.height);
+        // A caller can alternate render targets within one stream. The crop is
+        // square in source pixels, so a change of dimensions invalidates it.
         if (!TrackPose || size != _submittedSize) ResetTracking();
         _submittedCrop = _nextCrop ?? PoseCrop.FullFrame(size);
         _submittedSize = size;
@@ -84,6 +87,7 @@ public sealed class PoseDetector : MonoBehaviour
         _preprocess.SetVector("_Crop", new Vector4(_submittedCrop.x, _submittedCrop.y,
                                                     _submittedCrop.width, _submittedCrop.height));
         _commands.Clear();
+        // Keep both commands together so the native copy sees this blit's pixels.
         _commands.Blit(source, _staging, _preprocess);
         _commands.IssuePluginEventAndData(_renderEvent, 0, ticket);
         Graphics.ExecuteCommandBuffer(_commands);
@@ -92,6 +96,8 @@ public sealed class PoseDetector : MonoBehaviour
 
     void OnEnable()
     {
+        // A new component lifetime starts at version zero. Reconfiguring a live
+        // session uses StartSession directly so readers keep their last result.
         OutputVersion = 0;
         InferenceTime = 0;
         Array.Clear(_points, 0, _points.Length);
@@ -161,6 +167,8 @@ public sealed class PoseDetector : MonoBehaviour
                 NativePlugin.MNRead(_session, _raw, out var milliseconds);
                 for (var i = 0; i < _points.Length; i++)
                 {
+                    // Undo the model's top-down row ordering inside the crop
+                    // before scaling to source UVs. A joint may lie in the padding.
                     var uv = new Vector2(_raw[3 * i + 1], 1 - _raw[3 * i]);
                     var position = _submittedCrop.position + uv * _submittedCrop.size;
                     _points[i] = new Keypoint(position, _raw[3 * i + 2]);

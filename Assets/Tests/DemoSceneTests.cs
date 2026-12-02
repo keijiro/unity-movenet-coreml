@@ -65,6 +65,8 @@ public sealed class DemoSceneTests
                 Assert.That(detector.Model, Is.EqualTo(model));
                 Assert.That(detector.ComputeUnits, Is.EqualTo(computeUnits));
                 var deadline = Time.realtimeSinceStartup + 30;
+                // The last pose survives reconfiguration. Require two new
+                // results to exercise continued playback under these settings.
                 while ((pose.image == null || detector.OutputVersion < version + 2 ||
                         detector.Keypoints[(int)BodyJoint.Nose].Confidence <= 0.3f) &&
                        detector.LastError == null && Time.realtimeSinceStartup < deadline)

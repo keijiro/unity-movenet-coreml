@@ -53,6 +53,8 @@ public sealed class DemoInput : MonoBehaviour
 
     void Add(Kind kind, string location, string label)
     {
+        // The saved preference is the displayed label. Keep duplicate device
+        // names selectable even when several cameras report the same name.
         var unique = label;
         for (var i = 2; Choices.Contains(unique); i++) unique = $"{label} ({i})";
         Choices.Add(unique);
@@ -113,6 +115,8 @@ public sealed class DemoInput : MonoBehaviour
         }
 
         var deadline = Time.realtimeSinceStartup + 8;
+        // A newly started camera can report a 16-pixel placeholder before
+        // capture begins. Use wall time so pausing game time cannot stall startup.
         while (_camera.width <= 16 && Time.realtimeSinceStartup < deadline)
             yield return null;
         if (_camera.width <= 16)
@@ -128,6 +132,8 @@ public sealed class DemoInput : MonoBehaviour
         Texture frame;
         if (_still != null)
         {
+            // A photo needs one prediction per selection or settings change.
+            // Consuming it here leaves the finished overlay on screen.
             frame = _still;
             _still = null;
         }
@@ -136,6 +142,8 @@ public sealed class DemoInput : MonoBehaviour
         else if (_video.isPrepared && _video.texture != null &&
                  _video.frame >= 0 && _video.frame != _lastFrame)
         {
+            // The player reuses its texture across the loop boundary. The frame
+            // number reveals the cut even though the texture and size match.
             looped = _video.frame < _lastFrame;
             _lastFrame = _video.frame;
             frame = _video.texture;
@@ -185,6 +193,8 @@ public sealed class DemoInput : MonoBehaviour
 
     void StopSource()
     {
+        // A permission request may still be pending when another source is
+        // selected. Its coroutine must not start the old camera on resumption.
         StopAllCoroutines();
         StopCamera();
         _video.Stop();

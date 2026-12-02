@@ -87,6 +87,8 @@ MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
             if (!resource) return [self fail:@"Unsupported MoveNet model."];
             MLModelConfiguration *config = ConfigurationForComputeUnits(computeUnits);
             if (!config) return [self fail:@"Unsupported MoveNet compute units."];
+            // In the Editor the main bundle belongs to Unity. Resolve models
+            // relative to the plugin that defines this class in both hosts.
             NSURL *url = [[NSBundle bundleForClass:MNInference.class]
                 URLForResource:resource withExtension:@"mlmodelc"];
             if (!url) return [self fail:[NSString stringWithFormat:@"The compiled %@ model is unavailable.", resource]];
@@ -102,6 +104,9 @@ MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
             if (!imageConstraint || imageConstraint.pixelsWide != width || imageConstraint.pixelsHigh != height)
                 return [self fail:@"The MoveNet input texture size does not match the model."];
 
+            // Core ML holds the pixel buffer and the Metal encoder writes its
+            // texture view. Both must refer to the same IOSurface for the
+            // feature provider to see each new frame without a CPU copy.
             NSDictionary *attributes = @{
                 (id)kCVPixelBufferIOSurfacePropertiesKey: @{},
                 (id)kCVPixelBufferMetalCompatibilityKey: @YES
@@ -136,6 +141,8 @@ MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
         return [self fail:@"Unexpected MoveNet keypoint tensor type or shape."];
     [array getBytesWithHandler:^(const void *bytes, NSInteger length) {
         const float *values = static_cast<const float *>(bytes);
+        // The tensor shape fixes the joint and channel counts, but Core ML
+        // supplies the strides for this mapping. Pack the triples for MNRead.
         auto strides = array.strides;
         auto jointStride = strides[2].integerValue;
         auto channelStride = strides[3].integerValue;
@@ -148,6 +155,8 @@ MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
 
 - (void)encodeCopy
 {
+    // Unity owns this command buffer and will commit it. Close its active
+    // encoder before opening a blit encoder on the same ordered GPU timeline.
     metal->EndCurrentCommandEncoder();
     id<MTLCommandBuffer> buffer = metal->CurrentCommandBuffer();
     id<MTLBlitCommandEncoder> encoder = [buffer blitCommandEncoder];
@@ -157,6 +166,9 @@ MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
                    toTexture:CVMetalTextureGetTexture(_view) destinationSlice:0
             destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
     [encoder endEncoding];
+    // Encoding alone leaves the pixel buffer in use by the GPU. Completion
+    // makes it safe to read and the serial queue keeps prediction off the
+    // driver's completion thread.
     [buffer addCompletedHandler:^(id<MTLCommandBuffer> completed) {
         if (completed.status == MTLCommandBufferStatusError)
             return [self fail:completed.error.localizedDescription];
@@ -207,6 +219,8 @@ MN_EXPORT void *MNBegin(void *handle)
     MNInference *session = (__bridge MNInference *)handle;
     State expected = Idle;
     if (!session->state.compare_exchange_strong(expected, InFlight)) return nullptr;
+    // The event can run after MNRelease. RenderEvent consumes this retain
+    // even if the component has already moved on to another session.
     return (__bridge_retained void *)session;
 }
 
@@ -226,5 +240,7 @@ MN_EXPORT void MNRead(void *handle, float *points, double *milliseconds)
     MNInference *session = (__bridge MNInference *)handle;
     memcpy(points, session->points, sizeof(session->points));
     *milliseconds = session->milliseconds;
+    // Complete keeps the result stable through both copies. Returning to Idle
+    // here lets the next submission reuse the input surface and result storage.
     session->state = Idle;
 }

@@ -22,6 +22,8 @@ static class PoseCrop
         var rightShoulder = points[(int)BodyJoint.RightShoulder];
         var leftHip = points[(int)BodyJoint.LeftHip];
         var rightHip = points[(int)BodyJoint.RightHip];
+        // One visible shoulder and one visible hip establish a torso. Once it
+        // is visible, MoveNet uses both hips to keep the center between them.
         if (Mathf.Max(leftShoulder.Confidence, rightShoulder.Confidence) <= threshold ||
             Mathf.Max(leftHip.Confidence, rightHip.Confidence) <= threshold)
             return FullFrame(image);
@@ -29,6 +31,9 @@ static class PoseCrop
         var center = (leftHip.Position + rightHip.Position) * 0.5f;
         var torsoRange = 0f;
         var bodyRange = 0f;
+        // A square must contain the largest displacement along either pixel
+        // axis. All four torso joints set its minimum span, while a distant
+        // wrist or ankle only enlarges it if the model is confident.
         for (var i = 0; i < points.Length; i++)
         {
             var delta = points[i].Position - center;
@@ -44,6 +49,8 @@ static class PoseCrop
         var farX = Mathf.Max(center.x, 1 - center.x) * image.x;
         var farY = Mathf.Max(center.y, 1 - center.y) * image.y;
         half = Mathf.Min(half, Mathf.Max(farX, farY));
+        // An oversized or collapsed estimate gives no useful zoom. Recenter
+        // the full image so the next frame can reacquire the subject anywhere.
         return half > 0 && half * 2 <= Mathf.Max(image.x, image.y)
             ? Square(center, half * 2, image) : FullFrame(image);
     }

@@ -27,6 +27,8 @@ public sealed class PoseCropTests
         Assert.That(rect.height * height, Is.EqualTo(rect.width * width).Within(0.001f));
         Assert.That(rect.xMax, Is.GreaterThan(1));
 
+        // A limb at the cutoff contributes to the body range. A shoulder at
+        // the same score cannot establish torso visibility on its own.
         Set(BodyJoint.LeftWrist, -150, 0, 0.2f);
         Assert.That(PoseCrop.FromPose(points, image).width * width,
                     Is.EqualTo(2 * 150 * 1.2f).Within(0.001f));

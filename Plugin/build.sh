@@ -8,6 +8,8 @@ bundle="Packages/jp.keijiro.movenet-coreml/Runtime/Plugins/macOS/MoveNetPlugin.b
 contents="$bundle/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp Plugin/Info.plist "$contents/"
+# coremlcompiler derives the resource directory name from the input basename.
+# Accept only names the native loader can resolve in the finished bundle.
 for model in "$@"; do
     case "${model:t}" in
         MoveNet.mlpackage|MoveNetThunder.mlpackage) ;;
@@ -15,6 +17,8 @@ for model in "$@"; do
     esac
     xcrun coremlcompiler compile "$model" "$contents/Resources/"
 done
+# A native-only rebuild reuses the checked-in models. Both choices must still
+# be present even when the caller regenerates just one of them.
 for model in MoveNet MoveNetThunder; do
     [[ -d "$contents/Resources/$model.mlmodelc" ]] || { echo "Supply $model.mlpackage to compile the model." >&2; exit 1; }
 done

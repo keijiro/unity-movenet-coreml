@@ -32,6 +32,8 @@ public sealed class PoseDetectorTests
             while ((player.texture == null || player.frame < 0) && Time.realtimeSinceStartup < frameDeadline)
                 yield return null;
             player.Pause();
+            // Freeze the subject so a change of texture shape or tracking crop
+            // can be checked against the same nose position in source UVs.
             var image = player.texture;
             Assert.That(image, Is.Not.Null);
             Graphics.Blit(image, wide);
