@@ -27,12 +27,7 @@
         </ui:VisualElement>
         <ui:Label name="sourceStatus" class="message" />
         <ui:VisualElement class="viewports">
-            <ui:VisualElement class="viewport-panel viewport-panel-left">
-                <ui:Label text="Model input" class="viewport-title" />
-                <ui:Image name="inputImage" class="viewport-image" />
-            </ui:VisualElement>
-            <ui:VisualElement class="viewport-panel viewport-panel-right">
-                <ui:Label text="Estimated pose" class="viewport-title" />
+            <ui:VisualElement class="viewport-panel">
                 <ui:Image name="poseImage" class="viewport-image" />
             </ui:VisualElement>
         </ui:VisualElement>

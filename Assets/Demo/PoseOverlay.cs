@@ -20,7 +20,7 @@ public sealed class PoseOverlay : MonoBehaviour
     DropdownField _sourceMenu, _modelMenu;
     EnumField _computeMenu;
     Label _time, _status;
-    Image _input, _pose;
+    Image _pose;
     RenderTexture _pending, _presented, _overlay;
     ulong _submittedVersion;
     bool _waiting;
@@ -52,9 +52,8 @@ public sealed class PoseOverlay : MonoBehaviour
         _computeMenu = root.Q<EnumField>("computeDropdown");
         _time = root.Q<Label>("statusLabel");
         _status = root.Q<Label>("sourceStatus");
-        _input = root.Q<Image>("inputImage");
         _pose = root.Q<Image>("poseImage");
-        _input.scaleMode = _pose.scaleMode = ScaleMode.ScaleToFit;
+        _pose.scaleMode = ScaleMode.ScaleToFit;
         _sourceMenu.choices = _source.Choices;
         _sourceMenu.SetEnabled(_selected >= 0);
         if (_selected >= 0) _sourceMenu.SetValueWithoutNotify(_source.Choices[_selected]);
@@ -155,8 +154,7 @@ public sealed class PoseOverlay : MonoBehaviour
 
     void RefreshView()
     {
-        if (_input == null) return;
-        _input.image = _presented;
+        if (_pose == null) return;
         _pose.image = _overlay;
         _pose.MarkDirtyRepaint();
         _time.text = _presented == null ? "—" : $"{_detector.InferenceTime:F1} ms";
@@ -179,7 +177,7 @@ public sealed class PoseOverlay : MonoBehaviour
         _waiting = false;
         ClearFrames();
         RefreshView();
-        _input = _pose = null;
+        _pose = null;
         _sourceMenu = _modelMenu = null;
         _computeMenu = null;
         _status = _time = null;

@@ -41,7 +41,6 @@ public sealed class DemoSceneTests
             var menu = root.Q<DropdownField>("sourceDropdown");
             var modelMenu = root.Q<DropdownField>("modelDropdown");
             var computeMenu = root.Q<EnumField>("computeDropdown");
-            var input = root.Q<Image>("inputImage");
             var pose = root.Q<Image>("poseImage");
             var status = root.Q<Label>("statusLabel");
 
@@ -73,8 +72,7 @@ public sealed class DemoSceneTests
                 Assert.That(detector.LastError, Is.Null);
                 Assert.That(detector.OutputVersion, Is.GreaterThanOrEqualTo(version + 2));
                 Assert.That(pose.image, Is.Not.Null, root.Q<Label>("sourceStatus").text);
-                Assert.That(input.image.width, Is.EqualTo(1920));
-                Assert.That(pose.image.width, Is.EqualTo(input.image.width));
+                Assert.That(pose.image.width, Is.EqualTo(1920));
                 Assert.That(status.text, Does.EndWith(" ms"));
                 Assert.That(player.isPrepared, Is.True);
                 Assert.That(detector.Keypoints[(int)BodyJoint.Nose].Confidence,

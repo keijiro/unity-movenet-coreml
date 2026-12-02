@@ -178,22 +178,6 @@
     border-radius: 4px;
 }
 
-.viewport-panel-left {
-    margin-right: 8px;
-}
-
-.viewport-panel-right {
-    margin-left: 8px;
-}
-
-.viewport-title {
-    margin: 0 0 12px 0;
-    color: var(--muted);
-    font-size: 12px;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
-}
-
 .viewport-image {
     flex-grow: 1;
     min-height: 0;
