@@ -31,4 +31,8 @@ void Update()
 
 ## Platform requirements
 
-The macOS native bundle contains both the arm64 and x86_64 executable slices and the compiled Lightning and Thunder models. Unity includes it in macOS players automatically. The package requires Unity 6.7, Metal and macOS 13 or later. See [third-party notices](THIRD_PARTY_NOTICES.md) for the model license.
+The macOS native bundle contains both the arm64 and x86_64 executable slices and the compiled Lightning and Thunder models. Unity includes it in macOS players automatically. The package requires Unity 6.7, Metal and macOS 13 or later.
+
+## License
+
+This package is licensed under the [Apache License, Version 2.0](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for the original MoveNet models and a description of their conversion to Core ML.

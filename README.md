@@ -1,30 +1,73 @@
-# MoveNet Core ML for Unity
+# MoveNet Core ML Package for Unity
 
-This macOS Unity plugin estimates one person's 17 body keypoints from a texture using Google's MoveNet SinglePose v4. The package includes the native Metal plugin and the compiled Lightning and Thunder Core ML models.
+![MoveNet tracking a street dancer’s joints through a leap](Docs/Demo.gif)
+
+This macOS Unity package uses Core ML and Metal to estimate 17 body keypoints
+for one person in a texture. It includes both Lightning and Thunder variants
+of Google's MoveNet SinglePose v4.
 
 ## Running the demo
 
-Open [Assets/Main.unity](Assets/Main.unity) in Unity **6000.7.0b11** on macOS 13 or later with Metal. Use the project's downloader to fetch the sample videos, then press Play. The URP scene draws the estimated skeleton over the frame that produced it and shows the Core ML prediction time in milliseconds.
+Open the project in Unity `6000.7.0b11`, download the sample videos when
+prompted, then open [Assets/Main.unity](Assets/Main.unity) and press Play.
+The Editor and standalone player require Metal and macOS 13 or later.
 
-Use the model dropdown to switch between Lightning (192 × 192, the default) and Thunder (256 × 256) during playback.
+Choose a video or webcam from the source dropdown. To use your own video,
+place an MP4 in `Assets/StreamingAssets` or a subfolder before starting the
+scene. The demo overlays each skeleton on the frame that produced it and
+displays the Core ML prediction time in milliseconds.
 
-For video and webcam input, the demo starts with the full frame and then crops around the previous pose. It returns to the full frame when the model loses the torso. The overlay uses the original image coordinates throughout.
+Use the model dropdown to compare Lightning (192 × 192, the default) and
+Thunder (256 × 256). The compute units dropdown selects which processors
+Core ML may use. To measure Neural Engine activity on Apple silicon, keep
+the video and model fixed and compare **CPU Only** with **CPU + Neural
+Engine** in [Instruments][instruments].
 
-Use the compute units dropdown to switch between **All (Automatic)**, **CPU Only**, **CPU + GPU**, and **CPU + Neural Engine** during playback. Core ML assigns supported operations to the Neural Engine and can run other operations on the CPU.
+## Installing the package in your project
 
-To measure ANE activity on Apple silicon, keep the model and source fixed, then use the Neural Engine track to record **CPU Only** and **CPU + Neural Engine**. [Instruments Core ML template](https://developer.apple.com/videos/play/wwdc2022/10027/)
+In a Unity 6.7 project, open Package Manager and choose **Install package
+from disk**. Select `Packages/jp.keijiro.movenet-coreml/package.json` from
+a local checkout of this repository. The package includes the native plugin
+and both compiled models.
 
-Use the source dropdown to switch between looping videos and connected webcams. To try your own movie, put an MP4 in `Assets/StreamingAssets` (subfolders are supported) before starting the scene. Selecting a webcam requests camera access if needed. The demo remembers the last source.
+## PoseDetector
 
-## Project layout
+Add `MoveNet.CoreML.PoseDetector` to a GameObject and assign a 2D texture
+or RenderTexture to its **Input** for continuous inference. For a video or
+webcam, enable **Track Pose** to crop around the previous pose. The detector
+starts with the full frame and returns to it when it loses the torso.
 
-| Path | Contents |
-| --- | --- |
-| `Packages/jp.keijiro.movenet-coreml/` | Installable UPM package, C# API, preprocessing shader and macOS universal bundle |
-| `Plugin/` | Objective-C++ source, native build script and reproducible model conversion |
-| `Assets/` | Demo scene, example overlay and Play Mode integration tests |
-| `Docs/` | [Runtime architecture and model formats](Docs/Architecture.md) and [native build instructions](Docs/NativeBuild.md) |
+Read `Keypoints` when `OutputVersion` changes. Each keypoint has a confidence
+score from 0 to 1 and a position in the original texture's UV coordinates,
+with the origin at the bottom left. This example logs the left wrist's
+position when its confidence reaches 0.3.
 
-To install in another project, choose **Package Manager → Install package from disk** and select the embedded package's `package.json`. See the [component API and frame lifecycle](Packages/jp.keijiro.movenet-coreml/README.md).
+```csharp
+var wrist = detector.Keypoints[(int)MoveNet.CoreML.BodyJoint.LeftWrist];
+if (wrist.Confidence >= 0.3f)
+    Debug.Log(wrist.Position);
+```
 
-The test video, `8929214-hd_1920_1080_30fps.mp4`, is [Woman Dancing on the Street by RDNE Stock project on Pexels](https://www.pexels.com/video/woman-dancing-on-the-street-8929214/). Model credits and license terms are in the [package notices](Packages/jp.keijiro.movenet-coreml/THIRD_PARTY_NOTICES.md).
+To submit individual frames, leave **Input** empty and call
+`detector.Process(texture)` on the main thread. A return value of `true`
+means the detector accepted the frame. See the [component API][api] for
+readiness, result lifetime and tracking resets.
+
+## License and attribution
+
+The project code and the bundled [Google MoveNet SinglePose models][notices]
+are licensed under the [Apache License, Version 2.0](LICENSE).
+See the [native build instructions][build] to reproduce the conversion and
+the [runtime architecture][architecture] for how Unity passes frames to Core ML.
+
+The sample videos and the footage used in the demo GIF are covered by the
+[Pexels License][pexels]. The GIF features [*Woman Dancing on the Street*
+by RDNE Stock project][video].
+
+[api]: Packages/jp.keijiro.movenet-coreml/README.md
+[architecture]: Docs/Architecture.md
+[build]: Docs/NativeBuild.md
+[instruments]: https://developer.apple.com/videos/play/wwdc2022/10027/
+[notices]: Packages/jp.keijiro.movenet-coreml/THIRD_PARTY_NOTICES.md
+[pexels]: https://www.pexels.com/license/
+[video]: https://www.pexels.com/video/woman-dancing-on-the-street-8929214/
