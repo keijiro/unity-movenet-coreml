@@ -110,10 +110,11 @@ public sealed class PoseDetector : MonoBehaviour
         _activeSettings = (Model, ComputeUnits);
         LastError = null;
         if ((Application.platform != RuntimePlatform.OSXEditor &&
-             Application.platform != RuntimePlatform.OSXPlayer) ||
+             Application.platform != RuntimePlatform.OSXPlayer &&
+             Application.platform != RuntimePlatform.IPhonePlayer) ||
             SystemInfo.graphicsDeviceType != GraphicsDeviceType.Metal)
         {
-            LastError = "MoveNet requires macOS and Metal.";
+            LastError = "MoveNet requires macOS or iOS with Metal.";
             return;
         }
 

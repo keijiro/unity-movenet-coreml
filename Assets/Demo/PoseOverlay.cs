@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using MoveNet.CoreML;
 using UnityEngine;
@@ -10,6 +11,7 @@ namespace MoveNet.Demo {
 public sealed class PoseOverlay : MonoBehaviour
 {
     const string SourcePreference = "MoveNet.Demo.Source";
+    const float MobileReferenceDpi = 160;
     [SerializeField, HideInInspector] Shader _shader;
     readonly Vector4[] _joints = new Vector4[17];
     readonly List<string> _modelChoices = new() { nameof(MoveNetModel.Lightning), nameof(MoveNetModel.Thunder) };
@@ -34,6 +36,24 @@ public sealed class PoseOverlay : MonoBehaviour
         _detector = GetComponent<PoseDetector>();
         _shownSettings = (_detector.Model, _detector.ComputeUnits);
         _panel = GetComponent<PanelRenderer>();
+        // The panel's 96 DPI reference suits a desktop display, but an iPhone
+        // 15 Pro Max reports 460 DPI and would scale the layout 4.8x. Treating
+        // a UI pixel as an iOS point (about 1/160 inch) gives the layout room.
+        // The check is false in the Editor, so the shared asset stays intact.
+        if (Application.platform == RuntimePlatform.IPhonePlayer)
+            _panel.panelSettings.referenceDpi = MobileReferenceDpi;
+        _selected = -1;
+        StartCoroutine(InitializeSources());
+    }
+
+    IEnumerator InitializeSources()
+    {
+        // iOS lists no cameras until the user grants access, so the prompt must
+        // come before the source list is built. Other platforms defer it until
+        // a camera is selected, and this coroutine then completes immediately.
+        if (Application.platform == RuntimePlatform.IPhonePlayer &&
+            !Application.HasUserAuthorization(UserAuthorization.WebCam))
+            yield return Application.RequestUserAuthorization(UserAuthorization.WebCam);
         _source.Initialize();
         _selected = _source.Choices.IndexOf(PlayerPrefs.GetString(SourcePreference));
         if (_selected < 0 && _source.Choices.Count > 0) _selected = 0;

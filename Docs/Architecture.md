@@ -29,7 +29,7 @@ The submitted crop belongs to the image being predicted. The crop for the follow
 
 ## Model variants
 
-| Inspector setting | Input size in pixels | Resource in the native bundle |
+| Inspector setting | Input size in pixels | Resource in the native bundle (`StreamingAssets/MoveNet` on iOS) |
 | --- | --- | --- |
 | Lightning | 192 × 192 | `MoveNet.mlmodelc` |
 | Thunder | 256 × 256 | `MoveNetThunder.mlmodelc` |

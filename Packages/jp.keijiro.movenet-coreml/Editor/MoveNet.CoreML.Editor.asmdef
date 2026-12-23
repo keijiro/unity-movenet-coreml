@@ -1,0 +1,7 @@
+{
+  "name": "MoveNet.CoreML.Editor",
+  "rootNamespace": "MoveNet.CoreML.Editor",
+  "includePlatforms": [
+    "Editor"
+  ]
+}

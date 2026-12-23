@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Added iOS support. The iOS player requires iOS 16 or later and runs on devices only.
+
 ## [1.0.0] - 2026-12-02
 
 ### Added

@@ -4,6 +4,7 @@
 #import "IUnityGraphics.h"
 #import "IUnityGraphicsMetal.h"
 
+#include <TargetConditionals.h>
 #include <atomic>
 #include <chrono>
 
@@ -87,10 +88,18 @@ MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
             if (!resource) return [self fail:@"Unsupported MoveNet model."];
             MLModelConfiguration *config = ConfigurationForComputeUnits(computeUnits);
             if (!config) return [self fail:@"Unsupported MoveNet compute units."];
+#if TARGET_OS_IPHONE
+            // iOS has no plugin bundle to carry resources. The package's build
+            // processor copies the models into StreamingAssets, which Unity
+            // places under Data/Raw in the app bundle.
+            NSURL *url = [NSBundle.mainBundle URLForResource:resource
+                withExtension:@"mlmodelc" subdirectory:@"Data/Raw/MoveNet"];
+#else
             // In the Editor the main bundle belongs to Unity. Resolve models
             // relative to the plugin that defines this class in both hosts.
             NSURL *url = [[NSBundle bundleForClass:MNInference.class]
                 URLForResource:resource withExtension:@"mlmodelc"];
+#endif
             if (!url) return [self fail:[NSString stringWithFormat:@"The compiled %@ model is unavailable.", resource]];
 
             NSError *error = nil;
@@ -179,13 +188,26 @@ MLModelConfiguration *ConfigurationForComputeUnits(int computeUnits)
 
 #define MN_EXPORT extern "C" __attribute__((visibility("default")))
 
-MN_EXPORT void UnityPluginLoad(IUnityInterfaces *interfaces)
+static void UNITY_INTERFACE_API LoadPlugin(IUnityInterfaces *interfaces)
 {
     metal = interfaces->Get<IUnityGraphicsMetalV2>();
 }
 
+#if TARGET_OS_IPHONE
+// Every static plugin shares UnityFramework's symbol table, so an exported
+// UnityPluginLoad would collide with any other plugin that defines one.
+// Register a private entry point instead. Unity calls it during registration
+// once its graphics device exists, which is before any detector can start.
+extern "C" void UnityRegisterPlugin(void (*load)(IUnityInterfaces *), void (*unload)());
+#else
+MN_EXPORT void UnityPluginLoad(IUnityInterfaces *interfaces) { LoadPlugin(interfaces); }
+#endif
+
 MN_EXPORT void *MNCreateWithOptions(void *texture, int model, int computeUnits)
 {
+#if TARGET_OS_IPHONE
+    if (!metal) UnityRegisterPlugin(LoadPlugin, nullptr);
+#endif
     NSString *resource = nil;
     switch (model)
     {

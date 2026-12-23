@@ -27,3 +27,16 @@ xcrun --sdk macosx clang++ -std=c++17 -O2 -fobjc-arc -fvisibility=hidden \
     -framework Foundation -framework CoreML -framework CoreVideo -framework Metal \
     Plugin/MoveNetPlugin.mm -o "$contents/MacOS/MoveNetPlugin"
 codesign --force --sign - "$bundle"
+
+# iOS links plugins statically into UnityFramework. The models stay in the
+# macOS bundle, and the package's build processor copies them into the app.
+ios="Packages/jp.keijiro.movenet-coreml/Runtime/Plugins/iOS"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+object="$work/MoveNetPlugin.o"
+mkdir -p "$ios"
+xcrun --sdk iphoneos clang++ -std=c++17 -O2 -fobjc-arc -fvisibility=hidden \
+    -arch arm64 -miphoneos-version-min=16.0 -c -I "$headers" \
+    Plugin/MoveNetPlugin.mm -o "$object"
+rm -f "$ios/libMoveNetPlugin.a"
+xcrun libtool -static -o "$ios/libMoveNetPlugin.a" "$object"

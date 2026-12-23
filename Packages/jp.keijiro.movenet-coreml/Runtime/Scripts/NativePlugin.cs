@@ -5,7 +5,12 @@ namespace MoveNet.CoreML {
 
 internal static class NativePlugin
 {
+#if UNITY_IOS && !UNITY_EDITOR
+    // iOS links the static library into the app itself.
+    const string Library = "__Internal";
+#else
     const string Library = "MoveNetPlugin";
+#endif
     // MNState returns the native enum as an int. Its ordinals are part of the ABI.
     internal enum State { Loading, Idle, InFlight, Complete, Failed }
 

@@ -2,15 +2,16 @@
 
 ![MoveNet tracking a street dancer’s joints through a leap](https://raw.githubusercontent.com/keijiro/unity-movenet-coreml/main/Docs/Demo.gif)
 
-This macOS Unity package uses Core ML and Metal to estimate 17 body keypoints
-for one person in a texture. It includes both Lightning and Thunder variants
+This Unity package uses Core ML and Metal on macOS and iOS to estimate 17 body
+keypoints for one person in a texture. It includes both Lightning and Thunder variants
 of Google's MoveNet SinglePose v4.
 
 ## Running the demo
 
-Open the repository project in Unity `6000.7.0b11`, download the sample videos when
+Open the repository project in Unity `6000.7.1f1`, download the sample videos when
 prompted, then open [Assets/Main.unity][scene] and press Play.
-The Editor and standalone player require Metal and macOS 13 or later.
+The Editor and standalone player require Metal and macOS 13 or later. To try the
+demo on an iPhone or iPad, switch the build target to iOS and build the scene.
 
 Choose a video or webcam from the source dropdown. To use your own video,
 place an MP4 in `Assets/StreamingAssets` or a subfolder before starting the
@@ -103,6 +104,11 @@ The macOS native bundle contains both the arm64 and x86_64 executable slices
 and the compiled Lightning and Thunder models. Unity includes it in macOS
 players automatically. The package requires Unity 6.7, Metal and macOS 13 or
 later.
+
+On iOS, Unity links an arm64 static library into the app, and the package's
+build processor copies the compiled models from the macOS bundle into
+`StreamingAssets/MoveNet`. The iOS player requires iOS 16 or later and runs on
+devices only, not in the Simulator.
 
 ## License and attribution
 

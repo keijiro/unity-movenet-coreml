@@ -98,7 +98,7 @@ public sealed class DemoInput : MonoBehaviour
             yield return Application.RequestUserAuthorization(UserAuthorization.WebCam);
         if (!Application.HasUserAuthorization(UserAuthorization.WebCam))
         {
-            Status = "Camera access was denied. Allow camera access in System Settings or select a video.";
+            Status = "Camera access was denied. Allow camera access in Settings or select a video.";
             yield break;
         }
 
@@ -114,9 +114,11 @@ public sealed class DemoInput : MonoBehaviour
             yield break;
         }
 
-        var deadline = Time.realtimeSinceStartup + 8;
+        var deadline = Time.realtimeSinceStartup + 15;
         // A newly started camera can report a 16-pixel placeholder before
         // capture begins. Use wall time so pausing game time cannot stall startup.
+        // An iPhone 15 Pro Max back camera has taken 8.3 s to deliver its first
+        // frame at launch while a Core ML model was loading.
         while (_camera.width <= 16 && Time.realtimeSinceStartup < deadline)
             yield return null;
         if (_camera.width <= 16)
