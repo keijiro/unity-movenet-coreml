@@ -98,6 +98,26 @@ bottom left. Positions in the padded part of the model input can fall outside
 the source rectangle. Confidence ranges from zero to one. `InferenceTime`
 measures the completed Core ML prediction in milliseconds.
 
+## Performance
+
+Median `InferenceTime` in milliseconds, measured in a release build of the demo
+tracking a 1080p 30 fps video:
+
+| Device | Model | All | CPU Only | CPU + GPU | CPU + Neural Engine |
+| --- | --- | --- | --- | --- | --- |
+| MacBook Pro (M4 Max), macOS 27.3 | Lightning | 2.0 | 6.2 | 6.2 | 2.0 |
+| | Thunder | 5.7 | 8.3 | 7.8 | 3.2 |
+| iPhone 15 Pro Max (A17 Pro), iOS 27.2.1 | Lightning | 8.2 | 8.7 | 10.0 | 7.8 |
+| | Thunder | 10.2 | 10.1 | 20.2 | 10.1 |
+| iPad (A16), iPadOS 27.2.1 | Lightning | 4.5 | 12.7 | 14.5 | 4.5 |
+| | Thunder | 6.8 | 13.8 | 36.9 | 6.9 |
+
+Each value averages the medians of two runs of 300 frames, taken after 60
+warm-up frames. **All** and **CPU + Neural Engine** are the fastest choices on
+every device tested, except for Thunder on the Mac, where **All** takes
+noticeably longer than **CPU + Neural Engine**. CPU + GPU is the slowest choice
+on iOS.
+
 ## Platform requirements
 
 The macOS native bundle contains both the arm64 and x86_64 executable slices
